@@ -16,8 +16,8 @@
 #                   crujra.v4.10.5d.tmp.1935.365d.noc.nc.gz
 #                   crujra.v4.10.5d.ugrd.1935.365d.noc.nc.gz
 #                   crujra.v4.10.5d.vgrd.1935.365d.noc.nc.gz
-#                   crujra.v4.10.5d.vgrd.1935.365d.noc.nc.gz
-#   - ndep          Ndep_NHx_monthly.zip
+#                   (9 variables x 125 years 1901-2025 = 1125 files, flat in crujra3/, ~360 GB gzipped)
+#   - ndep         Ndep_NHx_monthly.zip
 #                   Ndep_NHx.nc
 #                   Ndep_NOy_monthly.zip
 #                   Ndep_NOy.nc
@@ -54,24 +54,39 @@
 #   - states.nc
 #   - management.nc
 
-# TODO: aggregate 6-hourly climate forcing to daily values 
-#       # TODO: but before define what is needed by BiomeEP simulations to only do the minimum
-#       (done with bash+cdo+nco scripts based on LPJGuess workflow https://github.com/MagicForrest/CRUJRA_4_GUESS GPL v3.0)
+# TODO: aggregate 6-hourly climate forcing to daily values
+#       -> plan documented in README.md, section "Plan: daily BiomeEP forcing from GCB2026 CRUJRA"
+#       (based on LPJGuess workflow https://github.com/MagicForrest/CRUJRA_4_GUESS GPL v3.0)
 #       1) aggregate daily values
-#       2) [unneeded: calculate derived quantities (windspeed etc...)]
+#       2) calculate derived quantities only where BiomeEP needs them (wind speed, vpd)
 #       3) [unneeded: produce monthly files]
 
-# CRUJRU contain: 
-#    dlwrf  # TODO: fill this in
-#    pre    # TODO: fill this in
-#    pres   # TODO: fill this in
-#    spfh   # TODO: fill this in
-#    tmax   # TODO: fill this in
-#    tmin   # TODO: fill this in
-#    tmp    # TODO: fill this in
-#    ugrd   # TODO: fill this in
-#    vgrd   # TODO: fill this in
-#    vgrd   # TODO: fill this in
+# CRUJRA contain (read from the netCDF headers of crujra.v4.10.5d.<var>.<year>.365d.noc.nc):
+#   All files: netCDF-3 classic, 0.5 deg grid (lat 360: -89.75..89.75, lon 720: -179.75..179.75),
+#   6-hourly (1460 steps/year, stamped at 00/06/12/18h = start of interval),
+#   calendar "365_day" (no Feb 29), time units "days since 1901-01-01", _FillValue 9.96921e+36.
+#   Source: JRA-3Q reanalysis regridded to the CRU-TS 0.5 deg grid; variables marked
+#   "aligned" are additionally bias-adjusted to CRU-TS v4.10 monthly values.
+#
+#   var    long_name                            units           alignment               needed for BiomeEP?
+#   dlwrf  Downward long wave radiation flux    W/m^2           JRA-3Q only             no
+#   pre    Precipitation                        mm/6h           aligned to CRU-TS pre   yes -> rain
+#   pres   Pressure (surface)                   Pa              JRA-3Q only             yes -> patm, (vpd)
+#   spfh   Specific humidity                    kg/kg           aligned to CRU-TS vap   yes -> (vpd)
+#   tmax   Maximum temperature at 2m            Degrees Kelvin  aligned to CRUJRA tmp   optional -> tmax (for tc_home)
+#                                                               + CRU-TS DTR
+#   tmin   Minimum temperature at 2m            Degrees Kelvin  aligned to CRUJRA tmp   no
+#                                                               + CRU-TS DTR
+#   tmp    Temperature at 2m                    Degrees Kelvin  aligned to CRU-TS tmp   yes -> temp, (vpd)
+#   ugrd   Zonal component of wind speed        m/s             JRA-3Q only             yes -> (wind)
+#   vgrd   Meridional component of wind speed   m/s             JRA-3Q only             yes -> (wind)
+#
+#   NOTE: there is NO shortwave variable (dswrf) in crujra3/. Shortwave comes from the revised radiation fields (protocol 4.2.1):
+#       Radiation/Processed/tswrf_v15_<year>.nc.gz  tswrf  total_downward_SW_flux_at_surface   W m-2  6-hourly mean  yes -> ppfd
+#       Radiation/Processed/fd_v15_<year>.nc.gz     fd     diffuse fraction of downward SW     1      6-hourly mean  no
+#       (same 0.5 deg grid and 365_day calendar as crujra3/, time "hours since 1850-01-01", _FillValue 1e20)
+#
+#   CO2: CO2field/global_co2_ann_1700_2025.txt: two columns (year, ppm), global annual mean  -> co2
 
 
 # see 'GlobalCarbonBudget-Protocol-2026.pdf'
