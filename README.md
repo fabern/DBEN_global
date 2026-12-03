@@ -3,6 +3,9 @@
 
 Next steps:
 - [ ] identify minimum input forcing for simplfied BiomeEP
+  - [ ] decide on value for A and B for mortality
+  - [ ] decide on value for phiCSA (Huber value)
+  - [ ] decide on value for internal_gap_frac, phiRL, LAI_light
 - [ ] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing
 - [ ] setup and run `01_prepare_forcing.R` for a few example coordinates
   - [ ] setup simulation `D1`

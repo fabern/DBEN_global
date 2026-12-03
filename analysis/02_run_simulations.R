@@ -1,9 +1,14 @@
+# This script runs the BiomeEP for the prepared input drivers
+# for each gridcell
+# Output of this script is similar to `error <- grsofun_run(par, settings)` but using GCB2026 data
+
+
 library(tidyverse)
 library(rsofun)
-source(here::here("R/prepare_BiomeEP_output.R"))
+source(here::here("R/prepare_BiomeEP_output.R")) # This is the output postprocessing function
 
 # Run BiomeE ----
-drivers_path <- file.path("pgm-out-2026-04-20__tpwp_", "drivers_biomee_CRUonly.RDS")
+drivers_path <- file.path("pgm-out-2026-12-04__tpwp_", "drivers_biomee_CRUonly.RDS")
 out_dir <- dirname(drivers_path)
 out_dir02 <- file.path(out_dir, "02_run_simulations"); dir.create(out_dir02, showWarnings = FALSE)
 
