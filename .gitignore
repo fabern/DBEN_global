@@ -3,4 +3,5 @@
 .RData
 .Ruserdata
 
-data-raw/email_2026-04-01_18h05
+data-raw/email_*
+
