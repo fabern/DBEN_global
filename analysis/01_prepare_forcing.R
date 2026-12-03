@@ -144,7 +144,7 @@ dir.create(out_dir, showWarnings = FALSE)
 # Task 0: Create BiomeE driver -------------------------------------
 ## Task 0.1: Load daily forcing data ----
 ## a) CRU data (downscaled to daily with pkg 'ingestr')
-df_meteo_cru <- readRDS("data/DBEN_CRU_meteo_data.rds")
+df_meteo_cru <- readRDS("data---OLD/DBEN_CRU_meteo_data.rds")
 
 df_meteo_cru <- df_meteo_cru |>
   # Add wind column with value 1 m/s
@@ -357,6 +357,7 @@ drivers <- drivers |>
                                 mutate(hod=11.5,
                                        wind=1.0) |>       # NOTE: ***unused*** with pmodel setup wind has no effect on vegetation. It only affects water balance which is neglected in the current version.
                                 dplyr::select(date,hod,temp,rain,vpd,ppfd,patm,wind,co2)))
+
 drivers_biomee <- drivers |>
   # add site_info (joining by sitename)
   left_join(nest(siteinfo, site_info = !c(sitename)), by = "sitename") |>
@@ -365,9 +366,9 @@ drivers_biomee <- drivers |>
   # add params_siml (same for all sites)
   mutate(params_siml = list(as_tibble(paramssiml))) |>
   # add params_tile (same for all sites)
-  mutate(params_tile = list(as_tibble(filter(paramstile, site=="generic")|>select(-"site")))) |> # TODO: provide these by site.
+  mutate(params_tile = list(as_tibble(filter(paramstile, site=="generic")|>select(-"site")))) |>
   # add params_species (same for all sites)
-  mutate(params_species = list(as_tibble(filter(paramsspecies, species=="picea"))|>select(-"species"))) |>
+  mutate(params_species = list(as_tibble(paramsspecies))) |>
   # add init_cohort (same for all sites)
   mutate(init_cohort = list(as_tibble(initcohort))) |>
   # add init_soil (same for all sites)
