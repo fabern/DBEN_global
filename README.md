@@ -1,7 +1,19 @@
 # DBEN
 
 
-
+Next steps:
+- [ ] identify minimum input forcing for simplfied BiomeEP
+- [ ] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing
+- [ ] setup and run `01_prepare_forcing.R` for a few example coordinates
+  - [ ] setup simulation `D1`
+  - [ ] setup clearcut and setup simulation `D3`
+  - [ ] setup LUH2 inputs and setup simulation `D2`
+  - [ ] (OPTIONAL: setup simulation `D4`)
+- [ ] define needed outputs and setup in `R/prepare_BiomeEP_output.R`
+- [ ] run simulation `D1` for a few example coordinates in `02_run_simulations.R`
+- [ ] setup `src/run_D1.sh` on UBELIX
+- [ ] gather created outputs for all gridpoints for `D1` to `D3` with `analysis/03_gather_outputs.R` or `src/03_gather_outputs.sh`
+- [ ] hand-in to LUBox
 
 
 
