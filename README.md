@@ -80,6 +80,13 @@ Notes:
    (~70 GB for 1901–2025). Values match an independent numpy recomputation at Bern to float32 precision.
    Years whose output already exists are skipped (`FORCE=1` recomputes them).
 
+Steps 2 and 3 run together in `analysis/01_prepare_drivers.R`, as a SLURM array over longitude chunks:
+   ```bash
+   cd ~/GitHub/geco-bern/DBEN_global
+   sbatch analysis/01_prepare_drivers.sh                # global, 36 chunks of 10 deg
+   sbatch --array=19 analysis/01_prepare_drivers.sh     # one chunk (0 to 10 deg E, contains Bern)
+   ```
+
 Steps 2–4 follow the structure of [grsofun](https://github.com/geco-bern/grsofun), organised by
 longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are in
 [`R/prepare_BiomeEP_drivers.R`](R/prepare_BiomeEP_drivers.R).
@@ -90,6 +97,20 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    `tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))`,
    land cells only. This replaces merging the years with `cdo mergetime`, which would keep the
    whole-globe chunks and so not speed up per-gridcell reads.
+3. **Stage B: rsofun drivers per band** (`build_drivers_biomee_byLON()`, ~ first half of
+   `grsofun_run_byLON()`; Task 0.3): per DBEN simulation `<sim>` (`D1`, `D2`, `D3`; `settings$simulations`)
+   `data/drivers_biomee/<sim>/drivers_biomee_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell, in the
+   format of `rsofun::biomee_p_model_drivers`: `sitename` (`grid_LON_+007.250_LAT_+046.750`),
+   `site_info` (lon, lat, elv), `params_*`, `init_*`, and `forcing` (date, hod, temp, tmax, rain, vpd,
+   ppfd, patm, wind, co2). `co2` is joined by year; `elv` comes from grsofun's WFDEI-elevation
+   tidy files (same grid), or is estimated from the mean surface pressure where missing. Optionally
+   restrict to the benchmark cells (`cells = cells_benchmark`). The parameters are stored in every
+   driver file: rebuild after changing them.
+4. **Stage C: run per band** (`analysis/02_run_simulations.R`, `src/run_D1.sh`): SLURM array over the
+   band files → `rsofun::runread_biomee_f()` → one output RDS per band, gathered in step `03`.
+
+Checks: monthly totals of `rain` vs. the 6-hourly `pre`; ranges against `rsofun:::build_forcing()`
+limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr` CRU forcing at the example sites.
 
 
 ## Plan: run BiomeEP

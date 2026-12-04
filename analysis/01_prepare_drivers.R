@@ -3,11 +3,11 @@
 # Structure follows grsofun (https://github.com/geco-bern/grsofun), organised by longitude band:
 #   Stage A (Task 0.1): tidy_crujra_daily()          ~ grsofun::grsofun_tidy()
 #   Stage B (Task 0.3): build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
-#   output: <dir_out_drivers>/drivers_biomee_LON_+007.250.rds, one row per land gridcell
+#   output: <dir_out_drivers>/<sim>/drivers_biomee_<sim>_LON_+007.250.rds, one row per land gridcell,
+#           for each DBEN simulation <sim> in settings$simulations (D1, D2, D3; see below)
 # Functions are in R/prepare_BiomeEP_drivers.R; inputs come from data-raw/proc_crujra_daily.sh
-
-# NOTE: if possible use ingestr::ingest() or then write own helper functions
-
+# Run on UBELIX as SLURM array over longitude chunks: sbatch analysis/01_prepare_drivers.sh
+# or for a longitude range:                          Rscript analysis/01_prepare_drivers.R 7.2 7.3
  
 # Simulation D1. Mature forest.
 # •	Spin-up your model to equilibrium in 1900 following the most appropriate method for your model. 
@@ -87,8 +87,6 @@
                   #     414.21,416.41,418.53,421.08,424.61/)
           # TODO: discuss elevation data (INGESTR?)
           
-          # TODO: discuss fapar with BENI
-          # TODO: discuss wind with BENI
           # TODO: discuss neglect of N deposition with BENI (currently not)
           # TODO: discuss with BENI: different PFT (and their parameters)
           
@@ -98,7 +96,6 @@
           # TODO: activate soil feedback??
           
           # TODO: next steps: add to forcing the European sample sites in data/per-site/...
-          # TODO: next steps: add to benchmark: transform outputs into correct format
           # TODO: next steps: improve PFT definitions for global simulation: 
           #         what categories do we need? 
           #         can we use something from: wengensheng/BiomESS/src/model_utils.F90
@@ -138,22 +135,22 @@ library(map2tidy)
 
 source(here::here("R/prepare_BiomeEP_drivers.R"))
 
-# Generate output folder:
-result_hash <- paste0("_", "tpwp", "_") # generated with: stringi::stri_rand_strings(1, 4, pattern = "[a-z0-9]")
-out_dir     <- paste0("pgm-out-", Sys.Date(),"_", result_hash)
-dir.create(out_dir, showWarnings = FALSE)
-
 # Settings (paths and grid), same role as `settings` in grsofun
-dir_gcb <- "/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs"
+args_cli <- commandArgs(trailingOnly = TRUE)   # optional: <lon_min> <lon_max>
+stopifnot(length(args_cli) %in% c(0, 2))
+dir_gcb <-"/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs"
 settings <- list(
   dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN"),        # crujra_daily.<year>.nc
   dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
   dir_out_tidy_elv     = "/storage/research/giub_geco/data_2/watch_wfdei/tidy", # WFDEI-elevation_LON_*.rds (from grsofun)
   file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
-  dir_out_drivers      = here::here("data", "drivers_biomee"),       # drivers_biomee_LON_*.rds (gitignored, ~60 GB globally)
+  dir_out_drivers      = here::here("data", "drivers_biomee"),       # <sim>/drivers_biomee_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
+  simulations          = c("D1"),    # DBEN simulations to build drivers for. TODO: extend to c("D1", "D2", "D3")
   grid = list(lon_start = -179.75, dlon = 0.5, len_ilon = 720,
               lat_start = -89.75,  dlat = 0.5, len_ilat = 360),
-  lon_range  = c(7.2, 7.3),  # longitudes to process; c(-180, 180) for the global run. TODO: prototype: one band (Bern)
+  # longitudes to process (inclusive): from the command line (analysis/01_prepare_drivers.sh
+  # splits c(-180, 180) into one chunk per SLURM array task), else the prototype band (Bern)
+  lon_range  = if (length(args_cli) == 2) as.numeric(args_cli) else c(7.2, 7.3),
   overwrite  = FALSE,
   ncores_max = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 2)) - 1, 1)
 )
@@ -193,7 +190,9 @@ df_benchmark |> group_by(Lat,Lon, country) |> summarise(n())
 cells_benchmark <- df_benchmark |> distinct(lon = Lon, lat = Lat)
 
 ### Task 0.2.2: params_siml ----
-paramssiml <- list(                                            # From documentation: ?rsofun::biomee_gs_leuning_drivers:
+# Simulation-specific (spin-up and simulated period): one object per simulation, see Task 0.3.
+# D1: spin-up recycling 1901-1920, then transient 1901-2025.
+params_siml_D1 <- list(                                        # From documentation: ?rsofun::biomee_gs_leuning_drivers:
   spinupyears           = 1901,                                # spinupyears            -    Number of spin-up years. Set to 0 for no spinup.
   recycle               = 20,                                  # recycle                -    Number of first N years of forcing data.frame that are recycled for spin-up.
   firstyeartrend        = 1901,                                # firstyeartrend         -    Year of first transient year (AD) (optional). Is only used to set years in output data frames. Defaults to 0 if not provided.
@@ -205,6 +204,10 @@ paramssiml <- list(                                            # From documentat
   method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
   method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
   do_daily_diagnostics  = TRUE)                                # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
+# D2: same spin-up and period as D1 (differs by the LUH2 land-use forcing, see Task 0.3)
+params_siml_D2 <- params_siml_D1
+# D3: TODO: spin-up to 1950, kill all trees in 1950, regrow undisturbed 1950-2025 (76 years)
+# params_siml_D3 <- modifyList(params_siml_D1, list(...))
 
 # Task 0.2.X: params_soil: actually not needed for BiomeE, only for pmodel
 # paramssoil <- tribble(~layer, ~fsand, ~fclay, ~forg, ~fgravel,
@@ -347,34 +350,46 @@ initsoil      <- tibble(                                       # From documentat
 
 
 
-## Task 0.3: Stage B: build rsofun drivers per longitude band ----
-# One RDS per band, one row per land gridcell, in the format of rsofun::biomee_p_model_drivers:
+## Task 0.3: Stage B: build rsofun drivers per simulation and longitude band ----
+# Per simulation one RDS per band (get_filnam_drivers():
+# <dir_out_drivers>/D1/drivers_biomee_D1_LON_+007.250.rds), one row per land gridcell, in the
+# format of rsofun::biomee_p_model_drivers:
 #   sitename (grid_LON_+007.250_LAT_+046.750), site_info (lon, lat, elv), params_siml,
 #   params_tile, params_species, init_cohort, init_soil,
 #   forcing (date, hod, temp, tmax, rain, vpd, ppfd, patm, wind, co2)
 # NOTE: the parameters are stored in every driver file: rebuild (settings$overwrite = TRUE)
 #       after changing them.
-drivers_common <- list(
-  params_siml    = paramssiml,
+drivers_common <- list(   # shared by all simulations, unless a simulation overrides them below
   params_tile    = filter(paramstile, site=="generic") |> select(-"site"),
   params_species = paramsspecies,
   init_cohort    = initcohort,
   init_soil      = initsoil)
 
-dir.create(settings$dir_out_drivers, recursive = TRUE, showWarnings = FALSE)
+drivers_by_sim <- list(
+  # D1: Mature forest. Natural vegetation, no land-use change.
+  D1 = c(drivers_common, list(params_siml = params_siml_D1)),
+  # D2: Best representation of current forest. TODO: add LUH2 land-use forcing (e.g. an extra
+  #     element read in build_drivers_biomee_byLON()).
+  D2 = c(drivers_common, list(params_siml = params_siml_D2))
+  # D3: Regrowth after clearcut in 1950. TODO: params_siml_D3, clearcut, choice of vegetation.
+  # D3 = c(drivers_common, list(params_siml = params_siml_D3))
+)
+stopifnot(all(settings$simulations %in% names(drivers_by_sim)))
+
 LON_strings <- get_LON_strings(settings)
 lon_of_band <- as.numeric(sub("_LON_", "", LON_strings))
 LON_strings <- LON_strings[lon_of_band >= settings$lon_range[1] & lon_of_band <= settings$lon_range[2]]
 
-files_drivers <- parallel::mclapply(
-  LON_strings,
-  \(LON) build_drivers_biomee_byLON(LON, settings, drivers_common, cells = NULL), # or cells = cells_benchmark
-  mc.cores = settings$ncores_max) |>
-  unlist()
+files_drivers <- lapply(setNames(nm = settings$simulations), \(sim)
+  parallel::mclapply(
+    LON_strings,
+    \(LON) build_drivers_biomee_byLON(LON, sim, settings, drivers_by_sim[[sim]], cells = NULL), # or cells = cells_benchmark
+    mc.cores = settings$ncores_max) |>
+    unlist())
 
-# e.g. inspect one band:
-# drivers_biomee <- readr::read_rds(files_drivers[1])
-rm(initcohort, initsoil, paramssiml, paramstile, drivers_common)
+# e.g. inspect one band of D1:
+# drivers_biomee <- readr::read_rds(files_drivers$D1[1])
+rm(initcohort, initsoil, params_siml_D1, params_siml_D2, paramstile, drivers_common, drivers_by_sim)
         
 # TODO: if we extract a forcing period that is shorter than the recycle period,
 #       we get no error from biomee, but get NA as output. #TODO: make issue out of this
