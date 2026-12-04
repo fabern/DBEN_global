@@ -85,17 +85,13 @@
                   #     368.42,370.02,372.15,374.62,376.33,378.45,380.51,382.53,384.42,386.05,  &
                   #     388.23,390.03,392.13,394.88,396.94,399.24,402.52,404.71,406.94,409.63,  &
                   #     414.21,416.41,418.53,421.08,424.61/)
-          # TODO: discuss elevation data (INGESTR?)
           
           # TODO: discuss neglect of N deposition with BENI (currently not)
-          # TODO: discuss with BENI: different PFT (and their parameters)
-          
           # TODO: discuss use of no disturbances. 
           # TODO: discuss potential for LUC (Simulation 2) now available in BiomeEP
-          
-          # TODO: activate soil feedback??
-          
-          # TODO: next steps: add to forcing the European sample sites in data/per-site/...
+          # TODO: discuss activation soil feedback??
+
+          # TODO: discuss with BENI: different PFT (and their parameters)
           # TODO: next steps: improve PFT definitions for global simulation: 
           #         what categories do we need? 
           #         can we use something from: wengensheng/BiomESS/src/model_utils.F90
@@ -150,7 +146,7 @@ settings <- list(
   # longitudes to process (inclusive): from the command line (analysis/01_prepare_drivers.sh
   # splits c(-180, 180) into one chunk per SLURM array task), else the prototype band (Bern)
   lon_range  = if (length(args_cli) == 2) as.numeric(args_cli) else c(7.2, 7.3),
-  overwrite  = FALSE,
+  overwrite  = TRUE,
   ncores_max = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 2)) - 1, 1)
 )
 
@@ -161,7 +157,17 @@ settings <- list(
 # units) and writes one RDS per longitude band:
 #   tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))
 # Existing band files are kept unless settings$overwrite.
-res_tidy <- tidy_crujra_daily(settings, filter_lon_between_degrees = settings$lon_range)
+# Retried: map2tidy's worker R sessions (multidplyr/callr) time out after 15 s when many array
+# tasks start at once on the same node. Band files already written are skipped on retry.
+for (attempt in 1:3) {
+  res_tidy <- tryCatch(
+    tidy_crujra_daily(settings, filter_lon_between_degrees = settings$lon_range),
+    error = \(e) e)
+  if (!inherits(res_tidy, "error")) break
+  message("Stage A attempt ", attempt, " failed: ", conditionMessage(res_tidy))
+  if (attempt == 3) stop(res_tidy)
+  Sys.sleep(runif(1, 60, 180))   # random wait, so that failed tasks do not restart together
+}
 
 
 
@@ -182,11 +188,9 @@ res_tidy <- tidy_crujra_daily(settings, filter_lon_between_degrees = settings$lo
 # site_info (lon, lat, elv) is built per gridcell in Stage B (Task 0.3).
 # The benchmark data are on the same 0.5 deg cell centres; use them to optionally restrict the
 # drivers to benchmark cells (cells = NULL keeps all land cells of a band).
-df_benchmark <- readr::read_csv(
-  "data-raw/email_2026-04-01_18h05/Benchmarking_data/TreeMort_D1_3_V1.csv")
-df_benchmark |> group_by(Lat,Lon, country) |> summarise(n())
-
-cells_benchmark <- df_benchmark |> distinct(lon = Lon, lat = Lat)
+# df_benchmark <- readr::read_csv("data-raw/email_2026-04-01_18h05/Benchmarking_data/TreeMort_D1_3_V1.csv")
+# df_benchmark |> group_by(Lat,Lon, country) |> summarise(n())
+# cells_benchmark <- df_benchmark |> distinct(lon = Lon, lat = Lat)
 
 ### Task 0.2.2: params_siml ----
 # Simulation-specific (spin-up and simulated period): one object per simulation, see Task 0.3.

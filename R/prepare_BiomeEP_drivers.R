@@ -90,7 +90,8 @@ build_drivers_biomee_byLON <- function(LON_string, sim, settings, drivers_sim, c
 
   # annual global CO2 (ppm), joined by year
   df_co2 <- utils::read.table(settings$file_in_co2, col.names = c("year", "co2"))
-
+  #TODO: are we cropping CO2 at year 1900 or are we using older CO2?
+  
   # TODO: D2: add the LUH2 land-use forcing per gridcell (and D3: clearcut in 1950) here,
   #       depending on `sim` and on extra elements of drivers_sim.
 
