@@ -74,7 +74,7 @@ Notes:
    sbatch data-raw/proc_crujra_daily.sh                # all years
    sbatch --array=1950 data-raw/proc_crujra_daily.sh   # single year
    ```
-   Output: one file per year, `crujra3_daily/crujra_daily.<year>.nc`, with all 7 variables, chunked per
+   Output: one file per year, `crujra3_daily_BiomeEP_for_DBEN/crujra_daily.<year>.nc`, with all 7 variables, chunked per
    longitude column (`time/365,lat/360,lon/1`). Reading one longitude band then takes 0.1 s instead of
    1 s (whole-globe chunks), which is what step 2 needs. ~1 min per year on 4 cores, ~560 MB per year
    (~70 GB for 1901–2025). Values match an independent numpy recomputation at Bern to float32 precision.
@@ -86,7 +86,7 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
 
 2. **Stage A: tidy by longitude band** (`tidy_crujra_daily()`, ~ `grsofun_tidy()`; Task 0.1 of
    `analysis/01_prepare_forcing.R`): `map2tidy` reads one band from all yearly files and writes
-   `crujra3_daily/tidy/crujra_daily_LON_*.rds` =
+   `crujra3_daily_BiomeEP_for_DBEN/tidy/crujra_daily_LON_*.rds` =
    `tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))`,
    land cells only. This replaces merging the years with `cdo mergetime`, which would keep the
    whole-globe chunks and so not speed up per-gridcell reads.

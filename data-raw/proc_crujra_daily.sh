@@ -25,7 +25,7 @@ set -euo pipefail
 
 year=${1:-${SLURM_ARRAY_TASK_ID:?"give a year as argument or run as SLURM array job"}}
 in_dir=${IN_DIR:-/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs}
-out_dir=${OUT_DIR:-${in_dir}/crujra3_daily}
+out_dir=${OUT_DIR:-${in_dir}/crujra3_daily_BiomeEP_for_DBEN}
 out_file=${out_dir}/crujra_daily.${year}.nc
 
 type module &>/dev/null || source /etc/profile.d/z00-lmod.sh
