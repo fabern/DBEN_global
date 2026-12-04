@@ -12,6 +12,10 @@
 # BiomeEP needs: temp, tmax, rain, patm, ppfd, wind, vpd (co2 is added later in R).
 # See README.md, section "Plan: daily BiomeEP forcing from GCB2026 CRUJRA".
 #
+# Output: one file per year, ${OUT_DIR}/crujra_daily.<year>.nc, with all 7 variables, chunked
+# per longitude column (time/365,lat/360,lon/1), so that map2tidy can read one longitude band
+# without decompressing the whole globe (0.1 s instead of 1 s per band, variable and year).
+#
 # Usage:  cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_crujra_daily.sh          # all years 1901-2025 as SLURM array
 #         sbatch --array=1950 data-raw/proc_crujra_daily.sh
 #         bash data-raw/proc_crujra_daily.sh 2000      # one year, interactively
@@ -22,19 +26,15 @@ set -euo pipefail
 year=${1:-${SLURM_ARRAY_TASK_ID:?"give a year as argument or run as SLURM array job"}}
 in_dir=${IN_DIR:-/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs}
 out_dir=${OUT_DIR:-${in_dir}/crujra3_daily}
-out_vars=(temp tmax rain patm ppfd wind vpd)
+out_file=${out_dir}/crujra_daily.${year}.nc
 
 type module &>/dev/null || source /etc/profile.d/z00-lmod.sh
 module purge
-module load CDO   # tested with CDO/2.4.4-gompi-2024a
+module load CDO   # tested with CDO/2.4.4-gompi-2024a; also provides nccopy (netCDF/4.9.2)
 
-# Skip years that are already complete (makes re-submitting failed array tasks cheap)
-if [[ -z ${FORCE:-} ]]; then
-  missing=0
-  for v in "${out_vars[@]}"; do [[ -s ${out_dir}/${v}.${year}.nc ]] || missing=1; done
-  if (( ! missing )); then
-    echo "${year}: all outputs exist in ${out_dir}, skipping (FORCE=1 to recompute)"; exit 0
-  fi
+# Skip years that are already done (makes re-submitting failed array tasks cheap)
+if [[ -z ${FORCE:-} && -s $out_file ]]; then
+  echo "${year}: ${out_file} exists, skipping (FORCE=1 to recompute)"; exit 0
 fi
 
 # Inputs, decompressed to node-local scratch (never gunzip in place in the archive)
@@ -46,7 +46,8 @@ for f in "${src[@]}"; do [[ -r $f ]] || { echo "missing input: $f" >&2; exit 1; 
 
 mkdir -p "$out_dir"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/crujra_${year}_XXXXXX")
-trap 'rm -rf "$tmp" "${out_dir}"/.*."${year}".nc.part' EXIT
+part=${out_dir}/.crujra_daily.${year}.nc.part
+trap 'rm -rf "$tmp" "$part"' EXIT
 
 # Run commands in parallel; wait_all fails if any of them failed
 pids=()
@@ -58,12 +59,10 @@ done
 wait_all
 
 # daily <name> <units> <CF standard_name> <long_name> <cdo operators ...> <input files ...>
-# writes ${out_dir}/<name>.<year>.nc (via a .part file, so incomplete files are never left behind)
+# writes ${tmp}/daily_<name>.nc (uncompressed; compression happens once, in nccopy below)
 daily() {
   local v=$1 units=$2 std_name=$3 long_name=$4; shift 4
-  local part=${out_dir}/.${v}.${year}.nc.part
-  cdo -O -s -f nc4 -z zip_4 -b F32  -setattribute,"${v}@units=${units}","${v}@standard_name=${std_name}","${v}@long_name=${long_name}"  "$@" "$part"
-  mv "$part" "${out_dir}/${v}.${year}.nc"
+  cdo -O -s -f nc4 -b F32  -setattribute,"${v}@units=${units}","${v}@standard_name=${std_name}","${v}@long_name=${long_name}"  "$@" "${tmp}/daily_${v}.nc"
 }
 
 t=$tmp
@@ -85,5 +84,12 @@ daily vpd Pa             water_vapor_saturation_deficit_in_air "daily mean vapou
   -daymean -expr,'_tc=tmp-273.15; _e=spfh*pres/(0.622+0.378*spfh); vpd=611.0*exp(17.27*_tc/(_tc+237.3))-_e; vpd=(vpd<0)?0:vpd' \
   -merge "$t/tmp.nc" "$t/spfh.nc" "$t/pres.nc" & pids+=($!)
 wait_all
+rm -f "${tmp}"/{tmp,tmax,pre,pres,spfh,ugrd,vgrd,tswrf}.nc   # free local disk before merging
 
-echo "${year}: wrote ${out_vars[*]} to ${out_dir}"
+# Merge the 7 variables into one file and rechunk per longitude column (compressed, written
+# via a .part file, so incomplete files are never left behind)
+cdo -O -s -f nc4 -merge "${tmp}"/daily_{temp,tmax,rain,patm,ppfd,wind,vpd}.nc "${tmp}/merged.nc"
+nccopy -d4 -s -c time/365,lat/360,lon/1 "${tmp}/merged.nc" "$part"
+mv "$part" "$out_file"
+
+echo "${year}: wrote ${out_file}"

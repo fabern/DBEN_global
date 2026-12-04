@@ -15,7 +15,7 @@
   - [ ] decide on value for A and B for mortality
   - [ ] decide on value for phiCSA (Huber value)
   - [ ] decide on value for internal_gap_frac, phiRL, LAI_light
-- [ ] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing (see [plan below](#plan-daily-biomeep-forcing-from-gcb2026-crujra))
+- [x] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing (see [plan below](#plan-daily-biomeep-forcing-from-gcb2026-crujra))
 - [ ] setup and run `01_prepare_forcing.R` for a few example coordinates
   - [ ] setup simulation `D1`
   - [ ] setup clearcut and setup simulation `D3`
@@ -74,16 +74,22 @@ Notes:
    sbatch data-raw/proc_crujra_daily.sh                # all years
    sbatch --array=1950 data-raw/proc_crujra_daily.sh   # single year
    ```
-   Tested for year 2000: ~40 s per year on 4 cores, ~600 MB output per year (~75 GB for 1901–2025).
-   It matches an independent numpy recomputation at Bern to float32 precision.
-   Years whose outputs already exist are skipped (`FORCE=1` recomputes them).
-2. **Merge years** per variable (`cdo mergetime` → `<var>.1901-2025.daily.nc`). Rechunk along time
-   (e.g. `nccopy -c time/45625,lat/1,lon/1`) only if per-gridcell extraction in step 3 turns out too slow.
-3. **`analysis/01_prepare_forcing.R`**: extract the daily time series per gridcell, add `co2`
-   (by year), `date`, `hod`, and build `drivers_biomee$forcing`. This replaces the `ingestr` CRU forcing (`data---OLD/DBEN_CRU_meteo_data.rds`) and the constant `wind = 1`.
-4. **Checks**: monthly totals of `rain` vs. the 6-hourly `pre`; ranges against
-   `rsofun:::build_forcing()` limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr`
-   CRU forcing at the example sites.
+   Output: one file per year, `crujra3_daily/crujra_daily.<year>.nc`, with all 7 variables, chunked per
+   longitude column (`time/365,lat/360,lon/1`). Reading one longitude band then takes 0.1 s instead of
+   1 s (whole-globe chunks), which is what step 2 needs. ~1 min per year on 4 cores, ~560 MB per year
+   (~70 GB for 1901–2025). Values match an independent numpy recomputation at Bern to float32 precision.
+   Years whose output already exists are skipped (`FORCE=1` recomputes them).
+
+Steps 2–4 follow the structure of [grsofun](https://github.com/geco-bern/grsofun), organised by
+longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are in
+[`R/prepare_BiomeEP_drivers.R`](R/prepare_BiomeEP_drivers.R).
+
+2. **Stage A: tidy by longitude band** (`tidy_crujra_daily()`, ~ `grsofun_tidy()`; Task 0.1 of
+   `analysis/01_prepare_forcing.R`): `map2tidy` reads one band from all yearly files and writes
+   `crujra3_daily/tidy/crujra_daily_LON_*.rds` =
+   `tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))`,
+   land cells only. This replaces merging the years with `cdo mergetime`, which would keep the
+   whole-globe chunks and so not speed up per-gridcell reads.
 
 
 ## Plan: run BiomeEP
@@ -128,6 +134,7 @@ module load cURL/8.11.1-GCCcore-14.2.0
 module load libxml2/2.13.4-GCCcore-14.2.0
 module load libarchive/3.7.7-GCCcore-14.2.0
 module load ICU/76.1-GCCcore-14.2.0
+module load NLopt/2.10.0-GCCcore-14.2.0   # needed by nloptr, and with it rsofun
 
 
 # and ensure you have pak and use renv with it
