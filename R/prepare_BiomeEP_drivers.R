@@ -63,7 +63,7 @@ get_filnam_drivers <- function(settings, sim, LON_string){
 #'
 #' @param LON_string band suffix as produced by map2tidy, e.g. "_LON_+007.250"
 #' @param sim DBEN simulation id ("D1", "D2", "D3"), used in the output path
-#' @param settings list with dir_out_tidy_climate, dir_out_tidy_elv, file_in_co2,
+#' @param settings list with dir_out_tidy_climate, file_in_co2,
 #'                 dir_out_drivers, overwrite
 #' @param drivers_sim named list of the tibbles of this simulation, shared by all cells:
 #'                 params_siml, params_tile, params_species, init_cohort, init_soil
@@ -83,19 +83,10 @@ build_drivers_biomee_byLON <- function(LON_string, sim, settings, drivers_sim, c
   if (!is.null(cells)) df <- dplyr::semi_join(df, cells, by = c("lon", "lat"))
   if (nrow(df) == 0) return(NA_character_)
 
-  # elevation (only stored by BiomeE, not used in its calculations): WFDEI elevation as in
-  # grsofun; where it is missing, estimate it from the mean CRUJRA surface pressure
-  # (inverse of the barometric formula used in rsofun's calc_patm()).
-  filnam_elv <- file.path(settings$dir_out_tidy_elv, paste0("WFDEI-elevation", LON_string, ".rds"))
-  if (!file.exists(filnam_elv)) stop("File does not exist: ", filnam_elv)
-  df <- df |>
-    dplyr::left_join(
-      readr::read_rds(filnam_elv) |> dplyr::rename(elv = elevation),
-      by = c("lon", "lat")) |>
-    dplyr::mutate(elv = ifelse(
-      is.na(elv),
-      purrr::map_dbl(data, \(d) 44330 * (1 - (mean(d$patm) / 101325)^(1 / 5.255))),
-      elv))
+  # elevation: rsofun requires site_info$elv, but BiomeE only stores it and never uses it
+  # (air pressure comes from the forcing column patm). Tested with rsofun 722d0c5: elv = NA
+  # gives output identical to the real elevation.
+  df <- dplyr::mutate(df, elv = NA_real_)
 
   # annual global CO2 (ppm), joined by year
   df_co2 <- utils::read.table(settings$file_in_co2, col.names = c("year", "co2"))

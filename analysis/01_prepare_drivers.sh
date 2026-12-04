@@ -1,11 +1,12 @@
 #!/usr/bin/bash -l
 #SBATCH --job-name=DBEN_01_prepare_drivers
-#SBATCH --array=1-36           # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg)
+#SBATCH --array=1-36%12         # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg);
+                               # %12: at most 12 tasks at once (more time out starting map2tidy's R workers)
 #SBATCH --time=0-12:00:00
 #SBATCH --account=invest
 #SBATCH --qos=job_icpu-stocker
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=10     # one band per core (map2tidy in Stage A, mclapply in Stage B)
+#SBATCH --cpus-per-task=11     # one band per core (map2tidy in Stage A, mclapply in Stage B)
 #SBATCH --mem-per-cpu=8G       # one band of 1901-2025 daily forcing is ~1 GB raw; TODO: tune after a test run
 #SBATCH --mail-user=fabian.bernhard@unibe.ch
 #SBATCH --mail-type=fail
@@ -19,7 +20,7 @@
 # so failed array tasks can simply be resubmitted.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
-#         sbatch analysis/01_prepare_drivers.sh                 # global, 36 chunks
+#         sbatch analysis/01_prepare_drivers.sh                 # global, 36 chunks (12 at a time)
 #         sbatch --array=19 analysis/01_prepare_drivers.sh      # test: one chunk, 0 to 10 deg E (contains Bern)
 #         bash analysis/01_prepare_drivers.sh 7.2 7.3           # interactively (inside srun), a longitude range
 

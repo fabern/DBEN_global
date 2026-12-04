@@ -142,7 +142,6 @@ dir_gcb <-"/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs"
 settings <- list(
   dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN"),        # crujra_daily.<year>.nc
   dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
-  dir_out_tidy_elv     = "/storage/research/giub_geco/data_2/watch_wfdei/tidy", # WFDEI-elevation_LON_*.rds (from grsofun)
   file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
   dir_out_drivers      = here::here("data", "drivers_biomee"),       # <sim>/drivers_biomee_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
   simulations          = c("D1"),    # DBEN simulations to build drivers for. TODO: extend to c("D1", "D2", "D3")

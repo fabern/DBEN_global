@@ -102,8 +102,8 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    `data/drivers_biomee/<sim>/drivers_biomee_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell, in the
    format of `rsofun::biomee_p_model_drivers`: `sitename` (`grid_LON_+007.250_LAT_+046.750`),
    `site_info` (lon, lat, elv), `params_*`, `init_*`, and `forcing` (date, hod, temp, tmax, rain, vpd,
-   ppfd, patm, wind, co2). `co2` is joined by year; `elv` comes from grsofun's WFDEI-elevation
-   tidy files (same grid), or is estimated from the mean surface pressure where missing. Optionally
+   ppfd, patm, wind, co2). `co2` is joined by year; `elv` is `NA` (required by rsofun, but
+   not used by BiomeE, which takes the air pressure from `patm`). Optionally
    restrict to the benchmark cells (`cells = cells_benchmark`). The parameters are stored in every
    driver file: rebuild after changing them.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, `src/run_D1.sh`): SLURM array over the
