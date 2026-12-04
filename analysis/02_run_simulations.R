@@ -6,53 +6,116 @@
 # NOTE: if on RStudio Server on UBELIX renv does not load the correct environment, manually run: renv::load()
 library(tidyverse)
 library(rsofun)
-source(here::here("R/prepare_BiomeEP_output.R")) # This is the output postprocessing function
+source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the output postprocessing function
 
 # Run BiomeE ----
-drivers_path <- file.path("pgm-out-2026-12-04__tpwp_", "drivers_biomee_CRUonly.RDS")
-out_dir <- dirname(drivers_path)
-out_dir02 <- file.path(out_dir, "02_run_simulations"); dir.create(out_dir02, showWarnings = FALSE)
+drivers_path <- file.path("data/drivers_biomee/D1/drivers_biomee_D1_LON_+007.750.rds")
+out_path     <- file.path("data/outputs_biomee/D1/")
+output_RDS   <- file.path(out_path, gsub("drivers","results",basename(drivers_path)))
+
+out_path <- file.path("data/output_biomee/D1/")
+dir.create(out_path, recursive = TRUE, showWarnings = FALSE)
+
+# drivers_path <- file.path("pgm-out-2026-12-04__tpwp_", "drivers_biomee_CRUonly.RDS")
+# out_path <- file.path(dirname(drivers_path), "02_run_simulations"); dir.create(out_path, showWarnings = FALSE)
+
 
 drivers_biomee <- readRDS(drivers_path)
+
+
+# TEST CASE:
+# Bern: 46.961148490577216, 7.408135256389391
+drivers_biomee <- drivers_biomee |> 
+  filter(sitename == "grid_LON_+007.750_LAT_+046.750")
+
+drivers_biomee$params_tile[[1]]$f_initialBSW <- 0.2 # TODO: temporary fix until drivers are re-generated
+# TODO: later run: sbatch analysis/01_prepare_drivers.sh
 
 if (FALSE) {
   res_biomee_PRECURSOR <- runread_biomee_f(drivers = drivers_biomee, makecheck = TRUE)
   res_biomee <- res_biomee_PRECURSOR |> unnest_wider(data, simplify = FALSE)
-  saveRDS(res_biomee, "res_biomee.RDS")
+  rm(res_biomee_PRECURSOR)
+  saveRDS(res_biomee, output_RDS)
 } else {
-  res_biomee <- readRDS("res_biomee.RDS")
+  res_biomee <- readRDS(output_RDS)
 }
 
 # Plot BiomeE outputs ----
-# site_iter <- 1
-for (site_iter in seq_along(res_biomee$sitename)){
+site_iter <- 1
+# for (site_iter in seq_along(res_biomee$sitename)){
+  
+  curr_site_res <- res_biomee[site_iter,]
+  curr_site_drv <- drivers_biomee[site_iter,]
+  
   site_iter_name <- res_biomee$sitename[site_iter]
   print(site_iter_name)
-
-  plot1_biomee <- res_biomee$output_daily_tile[[site_iter]] |> tibble() |>
+  
+  # plot spinup
+  spinup_date <- lubridate::make_date(year = curr_site_drv$params_siml[[1]]$spinupyears)
+  plot1_annual <- curr_site_res$output_annual_tile[[1]] |> tibble() |>
+    mutate(date = lubridate::make_date(year = year)) |>             # TODO: homogenize Transp to Trsp, ...
+    select(date, year, CAI, LAI, Density, DBH, DBH12, NPP, GPP, Rh, Transp, Evap, plantC) |>
+    tidyr::pivot_longer(!c(date, year)) |>
+    ggplot(aes(x = date, y=value, color = name)) +
+    geom_line() + facet_grid(name~., scales = "free_y") + theme_bw() 
+  plot0_spinup <- plot1_annual + 
+    geom_vline(xintercept = spinup_date, color = "red", linetype="dashed") +
+      annotate(geom="text", x = spinup_date, y=Inf, label="spinup", angle = 90, hjust=1,vjust=-0.2,color = "red")
+  
+  # plot annual output
+  plot1_sim <- plot1_annual + lims(x = c(spinup_date, NA))
+  
+  # plot daily output
+  plot2_daily <- curr_site_res$output_daily_tile[[1]] |> tibble() |>
     mutate(date = lubridate::make_date(year = year) + lubridate::days(doy - 1)) |>
     select(date, year, doy, Tk, Prcp, SoilWater, Transp, Evap, Runoff, LAI, GPP, NSC, leafC, rootC, sapwoodC, heartwoodC, fastSOM, slowSOM) |>
     tidyr::pivot_longer(!c(date, year, doy)) |>
     ggplot(aes(x = date, y=value, color = name)) +
     geom_line() + facet_grid(name~., scales = "free_y") + theme_bw()
-  plot2_biomee <- res_biomee$output_annual_tile[[site_iter]] |> tibble() |>
-    mutate(date = lubridate::make_date(year = year)) |>             # TODO: homogenize Transp to Trsp, ...
-    select(date, year, CAI, LAI, Density, DBH, DBH12, NPP, GPP, Rh, Transp, Evap, plantC) |>
-    tidyr::pivot_longer(!c(date, year)) |>
-    ggplot(aes(x = date, y=value, color = name)) +
-    geom_line() + facet_grid(name~., scales = "free_y") + theme_bw()
-  ggsave(
-    plot1_biomee,width = 3200, height = 2400, units = "px",
-    filename = file.path(
-      out_dir02, 
-      paste0("DBEN_CRU_biomee_drivers_result1_DBENsites_",site_iter,"_",site_iter_name,".png")))
-  ggsave(
-    plot2_biomee,width = 3200, height = 2400, units = "px",
-    filename = file.path(
-      out_dir02, 
-      paste0("DBEN_CRU_biomee_drivers_result2_DBENsites_",site_iter,"_",site_iter_name,".png")))
   
-  # Derive BiomeE outputs ----
   
-}
+  # store plots
+  ggsave(
+    plot0_spinup, width = 3200, height = 2400, units = "px",
+    filename = file.path(
+      out_path, 
+      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot0_spinup.png")))
+  
+  ggsave(
+    plot1_sim, width = 3200, height = 2400, units = "px",
+    filename = file.path(
+      out_path, 
+      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot1_ann_sim.png")))
+  
+  ggsave(
+    plot2_daily, width = 3200, height = 2400, units = "px",
+    filename = file.path(
+      out_path, 
+      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot2_daily_sim.png")))
+  
+
+  
+  # Derive D-BEN outputs ----
+  # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
+  out_DBEN <- postprocess_output_for_AI4PEX_DBEN(curr_site_res, curr_site_drv)
+
+  # plot the crucial (priority 3) size-class outputs, averaged over 1996-2025
+  plot3_DBEN_size <- c(out_DBEN$POOLS[c("nstem_size", "cwood_size")],
+                       out_DBEN$FLUXES[c("WBgrowth_size", "cmort", "stemmort")]) |>
+    purrr::imap(\(df, name) df |>
+                  filter(year >= 1996) |>
+                  group_by(sizeclass) |>
+                  summarise(value = mean(.data[[name]])) |>
+                  mutate(name = paste0(name, "\n(", attr(df, "units"), ")"))) |>
+    bind_rows() |>
+    ggplot(aes(x = sizeclass, y = value)) +
+    geom_col() + facet_grid(name ~ ., scales = "free_y") + theme_bw() +
+    theme(axis.text.x = element_text(angle = 90)) + labs(x = "DBH size class (cm)", y = "mean 1996-2025")
+
+  ggsave(
+    plot3_DBEN_size, width = 2400, height = 2400, units = "px",
+    filename = file.path(
+      out_path,
+      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot3_DBEN_size.png")))
+# }
 # -------------------------------------- -

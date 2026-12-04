@@ -1,6 +1,26 @@
 # DBEN
 
 
+## TL;DR
+```sh
+# 0. Download data manually as described in `data-raw/download_forcing.R`
+# 1. Aggregate 6-hourly to daily inputs: 
+cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_crujra_daily.sh 
+
+# 2. setup R environment
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
+
+# 3. map2tidy of NetCDF and creation of BiomeEP driver files (per longitude)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
+
+# 4. run simulation (D1, D2, ...)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D1
+cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D2
+
+# 4. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D1
+```
+
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
@@ -12,23 +32,23 @@
       - wind: Wind velocity (m s-1)
       - co2: Atmospheric CO2​ concentration in ppm.
 - [ ] identify needed parameters for BiomeEP
-  - [ ] decide on value for A and B for mortality
+  - [x] decide on value for A and B for mortality
   - [ ] decide on value for phiCSA (Huber value)
   - [ ] decide on value for internal_gap_frac, phiRL, LAI_light
 - [x] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing (see [plan below](#plan-daily-biomeep-forcing-from-gcb2026-crujra))
-- [ ] setup and run `01_prepare_drivers.R` for a few example coordinates
-  - [ ] setup simulation `D1`
+- [x] setup and run `01_prepare_drivers.R` for a few example coordinates
+  - [x] setup simulation `D1`
   - [ ] setup clearcut and setup simulation `D3`
   - [ ] setup LUH2 inputs and setup simulation `D2`
   - [ ] (OPTIONAL: setup simulation `D4`)
-- [ ] define needed outputs and setup in `R/prepare_BiomeEP_output.R`
-- [ ] run simulation `D1` for a few example coordinates in `02_run_simulations.R`
+- [ ] define needed outputs and setup in `R/postprocess_output_for_AI4PEX_DBEN.R`
+- [x] run simulation `D1` for a few example coordinates in `02_run_simulations.R`
 - [ ] setup `src/run_D1.sh` on UBELIX
 - [ ] gather created outputs for all gridpoints for `D1` to `D3` with `analysis/03_gather_outputs.R` or `src/03_gather_outputs.sh`
 - [ ] hand-in to LUBox
 
 
-## Plan: daily BiomeEP forcing from GCB2026 CRUJRA
+## Derive daily BiomeEP forcing from GCB2026 CRUJRA
 
 Inputs are documented in [data-raw/download_forcing.R](data-raw/download_forcing.R)
 (`/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs/`).
@@ -134,8 +154,17 @@ drivers_biomee$params_species # [1] "lifeform"          "phenotype"         "pt"
 drivers_biomee$init_cohort # init_cohort_species,init_cohort_nindivs,init_cohort_bl,init_cohort_br,init_cohort_bsw,init_cohort_bHW,init_cohort_seedC,init_cohort_nsc
 drivers_biomee$init_soil   # init_fast_soil_C,init_slow_soil_C,init_Nmineral,N_input
 ```
+## Plan: postprocess BiomeEP output
 
-# online 
+## Plan: merge postprocessed BiomeEP output to NetCDF
+Follow structure of example files in `data-raw/email_example_output_NetCDF/`.
+Output to 
+- `output_biomee/NetCDF/D1/BiomeEP_D1_cwood.nc` etc...
+- `output_biomee/NetCDF/D2/BiomeEP_D2_cwood.nc` etc...
+- `output_biomee/NetCDF/D3/BiomeEP_D3_cwood.nc` etc...
+- `output_biomee/NetCDF/D4/BiomeEP_D4_cwood.nc` etc...
+
+
 
 
 

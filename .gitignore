@@ -7,3 +7,4 @@ data-raw/email_*
 data-raw/proc_crujra_daily_logs/*
 analysis/logs/*
 data/drivers_biomee*
+data/outputs_biomee*
