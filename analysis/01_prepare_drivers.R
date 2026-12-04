@@ -1,6 +1,10 @@
 # This script reads in the downloaded forcing (GCB2026) and derives
 # for each gridcell an input driver
-# Output of this script is similar to `tidy_out <- grsofun::grsofun_tidy(settings)` but using GCB2026 data
+# Structure follows grsofun (https://github.com/geco-bern/grsofun), organised by longitude band:
+#   Stage A (Task 0.1): tidy_crujra_daily()          ~ grsofun::grsofun_tidy()
+#   Stage B (Task 0.3): build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
+#   output: <dir_out_drivers>/drivers_biomee_LON_+007.250.rds, one row per land gridcell
+# Functions are in R/prepare_BiomeEP_drivers.R; inputs come from data-raw/proc_crujra_daily.sh
 
 # NOTE: if possible use ingestr::ingest() or then write own helper functions
 
@@ -130,30 +134,41 @@ library(ggplot2)
 library(DBI)
 
 library(rsofun)
+library(map2tidy)
+
+source(here::here("R/prepare_BiomeEP_drivers.R"))
 
 # Generate output folder:
 result_hash <- paste0("_", "tpwp", "_") # generated with: stringi::stri_rand_strings(1, 4, pattern = "[a-z0-9]")
 out_dir     <- paste0("pgm-out-", Sys.Date(),"_", result_hash)
 dir.create(out_dir, showWarnings = FALSE)
 
-
-
-
+# Settings (paths and grid), same role as `settings` in grsofun
+dir_gcb <- "/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs"
+settings <- list(
+  dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN"),        # crujra_daily.<year>.nc
+  dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
+  dir_out_tidy_elv     = "/storage/research/giub_geco/data_2/watch_wfdei/tidy", # WFDEI-elevation_LON_*.rds (from grsofun)
+  file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
+  dir_out_drivers      = here::here("data", "drivers_biomee"),       # drivers_biomee_LON_*.rds (gitignored, ~60 GB globally)
+  grid = list(lon_start = -179.75, dlon = 0.5, len_ilon = 720,
+              lat_start = -89.75,  dlat = 0.5, len_ilat = 360),
+  lon_range  = c(7.2, 7.3),  # longitudes to process; c(-180, 180) for the global run. TODO: prototype: one band (Bern)
+  overwrite  = FALSE,
+  ncores_max = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 2)) - 1, 1)
+)
 
 
 # Task 0: Create BiomeE driver -------------------------------------
-## Task 0.1: Load daily forcing data ----
-## a) CRU data (downscaled to daily with pkg 'ingestr')
-df_meteo_cru <- readRDS("data---OLD/DBEN_CRU_meteo_data.rds")
-
-df_meteo_cru <- df_meteo_cru |>
-  # Add wind column with value 1 m/s
-  dplyr::mutate(wind = 1) # m/s, assume 1 m/s     # TODO: improve this assumption
-
+## Task 0.1: Stage A: tidy daily CRUJRA forcing by longitude band ----
+# Reads data-raw/proc_crujra_daily.sh output (crujra_daily.<year>.nc, 1901-2025, already in rsofun
+# units) and writes one RDS per longitude band:
+#   tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))
+# Existing band files are kept unless settings$overwrite.
+res_tidy <- tidy_crujra_daily(settings, filter_lon_between_degrees = settings$lon_range)
 
 
-## b) Validation data
-# TODO
+
 ## -------------------------------------- -
 
 ## Task 0.2: Define other inputs for BiomeE driver ----
@@ -168,25 +183,21 @@ df_meteo_cru <- df_meteo_cru |>
 
 
 ### Task 0.2.1: site_info ----
+# site_info (lon, lat, elv) is built per gridcell in Stage B (Task 0.3).
+# The benchmark data are on the same 0.5 deg cell centres; use them to optionally restrict the
+# drivers to benchmark cells (cells = NULL keeps all land cells of a band).
 df_benchmark <- readr::read_csv(
   "data-raw/email_2026-04-01_18h05/Benchmarking_data/TreeMort_D1_3_V1.csv")
 df_benchmark |> group_by(Lat,Lon, country) |> summarise(n())
 
-DBEN_sites <- df_benchmark |> distinct(Lat,Lon) |> mutate(
-  siteID = sprintf("LON%+08.3f_LAT%+08.3f", Lon,Lat)) |>
-  rename(lat = Lat,
-         lon = Lon) |>
-  mutate(aspect_deg=0, elevation_masl=0, slope_percent=0) |> # TODO: use ingestra for elevation, aspect, slope?
-  select(sitename=siteID, lon, lat, elv = elevation_masl)
-
-siteinfo <- DBEN_sites
+cells_benchmark <- df_benchmark |> distinct(lon = Lon, lat = Lat)
 
 ### Task 0.2.2: params_siml ----
 paramssiml <- list(                                            # From documentation: ?rsofun::biomee_gs_leuning_drivers:
   spinupyears           = 1901,                                # spinupyears            -    Number of spin-up years. Set to 0 for no spinup.
   recycle               = 20,                                  # recycle                -    Number of first N years of forcing data.frame that are recycled for spin-up.
   firstyeartrend        = 1901,                                # firstyeartrend         -    Year of first transient year (AD) (optional). Is only used to set years in output data frames. Defaults to 0 if not provided.
-  nyeartrend            = 120,                                 # nyeartrend             -    Number of transient years (optional). Determines the length of simulation output after spin-up. Defaults to number of years contained in the forcing data. (If longer than forcing data, last year of forcing is repeated until the end (spin-down).)
+  nyeartrend            = 125,                                 # nyeartrend             -    Number of transient years (optional). Determines the length of simulation output after spin-up. Defaults to number of years contained in the forcing data. (If longer than forcing data, last year of forcing is repeated until the end (spin-down).)
   steps_per_day         = 1,                                   # steps_per_day          -    Time resolution of the forcing (day-1).
   do_U_shaped_mortality = TRUE,                                # do_U_shaped_mortality  -    Flag indicating whether U-shaped mortality is used.
   # update_annualLAImax   = TRUE,                                # update_annualLAImax    -    Flag indicating whether updating LAImax according to mineral N in soil.
@@ -336,52 +347,34 @@ initsoil      <- tibble(                                       # From documentat
 
 
 
-## Task 0.3: Put all data together into rsofun driver object ----
-### Task 0.3.1: generate drivers object ----
-# rsofun::biomee_p_model_drivers$forcing[[1]]
-drivers <- df_meteo_cru |>
-  # dplyr::select(c("sitename", "date", "vap", "ccov", "prec", "tmax", "tmin", 
-  #                 "temp", "vapr", "vpd", "ppfd", "patm", "year", "co2", "wind")) |>
-  rename(rain = prec) |>
-  dplyr::mutate(hod = NA) |>
-  dplyr::select(c("sitename",
-                  "date", "hod", "temp", "rain", "vpd", 
-                  "ppfd", "patm", "wind", "co2")) |>
-  # nest forcing
-  nest(forcing = !c(sitename)) |>
-  ungroup()
-        
-# Fix windspeed
-drivers <- drivers |>
-  mutate(forcing = purrr::map(forcing, \(df_frc) df_frc |>
-                                mutate(hod=11.5,
-                                       wind=1.0) |>       # NOTE: ***unused*** with pmodel setup wind has no effect on vegetation. It only affects water balance which is neglected in the current version.
-                                dplyr::select(date,hod,temp,rain,vpd,ppfd,patm,wind,co2)))
+## Task 0.3: Stage B: build rsofun drivers per longitude band ----
+# One RDS per band, one row per land gridcell, in the format of rsofun::biomee_p_model_drivers:
+#   sitename (grid_LON_+007.250_LAT_+046.750), site_info (lon, lat, elv), params_siml,
+#   params_tile, params_species, init_cohort, init_soil,
+#   forcing (date, hod, temp, tmax, rain, vpd, ppfd, patm, wind, co2)
+# NOTE: the parameters are stored in every driver file: rebuild (settings$overwrite = TRUE)
+#       after changing them.
+drivers_common <- list(
+  params_siml    = paramssiml,
+  params_tile    = filter(paramstile, site=="generic") |> select(-"site"),
+  params_species = paramsspecies,
+  init_cohort    = initcohort,
+  init_soil      = initsoil)
 
-drivers_biomee <- drivers |>
-  # add site_info (joining by sitename)
-  left_join(nest(siteinfo, site_info = !c(sitename)), by = "sitename") |>
-  ### NOT NEEDED: # # add params_soil
-  ### NOT NEEDED: # mutate(params_soil = list(paramssoil)) |>
-  # add params_siml (same for all sites)
-  mutate(params_siml = list(as_tibble(paramssiml))) |>
-  # add params_tile (same for all sites)
-  mutate(params_tile = list(as_tibble(filter(paramstile, site=="generic")|>select(-"site")))) |>
-  # add params_species (same for all sites)
-  mutate(params_species = list(as_tibble(paramsspecies))) |>
-  # add init_cohort (same for all sites)
-  mutate(init_cohort = list(as_tibble(initcohort))) |>
-  # add init_soil (same for all sites)
-  mutate(init_soil = list(as_tibble(initsoil)))
-        
-# NOTE: 2026-01-05: do we need:
-# rsofun::biomee_gs_leuning_drivers$site_info[[1]]
-# drivers_biomee$site_info[[1]]
+dir.create(settings$dir_out_drivers, recursive = TRUE, showWarnings = FALSE)
+LON_strings <- get_LON_strings(settings)
+lon_of_band <- as.numeric(sub("_LON_", "", LON_strings))
+LON_strings <- LON_strings[lon_of_band >= settings$lon_range[1] & lon_of_band <= settings$lon_range[2]]
 
-### Task 0.3.2: save to RDS for calibration scripts 02...R, 03....R ----
-saveRDS(drivers_biomee, file = file.path(out_dir, "drivers_biomee_CRUonly.RDS"))
-rm(drivers, df_meteo_cru)
-rm(initcohort, initsoil, paramssiml, paramstile, siteinfo)
+files_drivers <- parallel::mclapply(
+  LON_strings,
+  \(LON) build_drivers_biomee_byLON(LON, settings, drivers_common, cells = NULL), # or cells = cells_benchmark
+  mc.cores = settings$ncores_max) |>
+  unlist()
+
+# e.g. inspect one band:
+# drivers_biomee <- readr::read_rds(files_drivers[1])
+rm(initcohort, initsoil, paramssiml, paramstile, drivers_common)
         
 # TODO: if we extract a forcing period that is shorter than the recycle period,
 #       we get no error from biomee, but get NA as output. #TODO: make issue out of this

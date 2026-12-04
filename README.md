@@ -16,7 +16,7 @@
   - [ ] decide on value for phiCSA (Huber value)
   - [ ] decide on value for internal_gap_frac, phiRL, LAI_light
 - [x] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing (see [plan below](#plan-daily-biomeep-forcing-from-gcb2026-crujra))
-- [ ] setup and run `01_prepare_forcing.R` for a few example coordinates
+- [ ] setup and run `01_prepare_drivers.R` for a few example coordinates
   - [ ] setup simulation `D1`
   - [ ] setup clearcut and setup simulation `D3`
   - [ ] setup LUH2 inputs and setup simulation `D2`
@@ -85,7 +85,7 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
 [`R/prepare_BiomeEP_drivers.R`](R/prepare_BiomeEP_drivers.R).
 
 2. **Stage A: tidy by longitude band** (`tidy_crujra_daily()`, ~ `grsofun_tidy()`; Task 0.1 of
-   `analysis/01_prepare_forcing.R`): `map2tidy` reads one band from all yearly files and writes
+   `analysis/01_prepare_drivers.R`): `map2tidy` reads one band from all yearly files and writes
    `crujra3_daily_BiomeEP_for_DBEN/tidy/crujra_daily_LON_*.rds` =
    `tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))`,
    land cells only. This replaces merging the years with `cdo mergetime`, which would keep the
@@ -128,7 +128,7 @@ module load UDUNITS/2.2.28-GCCcore-14.2.0
 module load PROJ/9.6.2-GCCcore-14.2.0 # needed for 02_apply_pcwd...
 module load GDAL/3.11.1-foss-2025a    # needed for 02_apply_pcwd...
 module load GEOS/3.13.1-GCC-14.2.0
-module load netCDF
+module load netCDF/4.9.3-gompi-2025a   # not the default netCDF (2024a): it does not work with R/4.5.1-gfbf-2025a
 
 module load cURL/8.11.1-GCCcore-14.2.0
 module load libxml2/2.13.4-GCCcore-14.2.0
