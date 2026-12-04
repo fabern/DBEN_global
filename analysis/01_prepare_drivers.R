@@ -233,7 +233,7 @@ paramstile    <- tibble( # From documentation: ?rsofun::biomee_gs_leuning_driver
   GR_factor      = c(NA),   # NOTE: ***unused***: # GR_factor      - Growth respiration factor.
   l_fract        = c(0),    # NOTE: neglect retranslocated C (NOTE: or could we calibrate it?)              # l_fract        - Fraction of the carbon retained after leaf drop.
   retransN       = c(0),    # NOTE: neglect retranslocated N should not matter since N is assumed abundant. # retransN       - Retranslocation coefficient of nitrogen.
-  f_initialBSW   = c(NA),   # NOTE: derive this from other parameters with get_f_initialBSW()               # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
+  f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
   f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
   tf_base        = c(1))    # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix))
 
