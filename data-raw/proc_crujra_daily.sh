@@ -1,0 +1,89 @@
+#!/bin/bash
+#SBATCH --job-name=proc_crujra_daily
+#SBATCH --array=1901-2025
+#SBATCH --time=01:00:00
+#SBATCH --account=invest
+#SBATCH --qos=job_icpu-stocker
+#SBATCH --cpus-per-task=8
+#SBATCH --mem-per-cpu=4G
+#SBATCH --output=data-raw/proc_crujra_daily_logs/%x_%A_%a.out
+
+# Aggregate the 6-hourly GCB2026 forcing (CRUJRA + tswrf) of one year to the daily forcing
+# BiomeEP needs: temp, tmax, rain, patm, ppfd, wind, vpd (co2 is added later in R).
+# See README.md, section "Plan: daily BiomeEP forcing from GCB2026 CRUJRA".
+#
+# Usage:  cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_crujra_daily.sh          # all years 1901-2025 as SLURM array
+#         sbatch --array=1950 data-raw/proc_crujra_daily.sh
+#         bash data-raw/proc_crujra_daily.sh 2000      # one year, interactively
+# Env:    IN_DIR, OUT_DIR override the default directories; FORCE=1 recomputes existing outputs.
+
+set -euo pipefail
+
+year=${1:-${SLURM_ARRAY_TASK_ID:?"give a year as argument or run as SLURM array job"}}
+in_dir=${IN_DIR:-/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs}
+out_dir=${OUT_DIR:-${in_dir}/crujra3_daily}
+out_vars=(temp tmax rain patm ppfd wind vpd)
+
+type module &>/dev/null || source /etc/profile.d/z00-lmod.sh
+module purge
+module load CDO   # tested with CDO/2.4.4-gompi-2024a
+
+# Skip years that are already complete (makes re-submitting failed array tasks cheap)
+if [[ -z ${FORCE:-} ]]; then
+  missing=0
+  for v in "${out_vars[@]}"; do [[ -s ${out_dir}/${v}.${year}.nc ]] || missing=1; done
+  if (( ! missing )); then
+    echo "${year}: all outputs exist in ${out_dir}, skipping (FORCE=1 to recompute)"; exit 0
+  fi
+fi
+
+# Inputs, decompressed to node-local scratch (never gunzip in place in the archive)
+declare -A src=([tswrf]=${in_dir}/Radiation/Processed/tswrf_v15_${year}.nc.gz)
+for v in tmp tmax pre pres spfh ugrd vgrd; do
+  src[$v]=${in_dir}/crujra3/crujra.v4.10.5d.${v}.${year}.365d.noc.nc.gz
+done
+for f in "${src[@]}"; do [[ -r $f ]] || { echo "missing input: $f" >&2; exit 1; }; done
+
+mkdir -p "$out_dir"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/crujra_${year}_XXXXXX")
+trap 'rm -rf "$tmp" "${out_dir}"/.*."${year}".nc.part' EXIT
+
+# Run commands in parallel; wait_all fails if any of them failed
+pids=()
+wait_all() { local p; for p in "${pids[@]}"; do wait "$p"; done; pids=(); }
+
+for v in "${!src[@]}"; do
+  zcat "${src[$v]}" > "${tmp}/${v}.nc" & pids+=($!)
+done
+wait_all
+
+# daily <name> <units> <CF standard_name> <long_name> <cdo operators ...> <input files ...>
+# writes ${out_dir}/<name>.<year>.nc (via a .part file, so incomplete files are never left behind)
+daily() {
+  local v=$1 units=$2 std_name=$3 long_name=$4; shift 4
+  local part=${out_dir}/.${v}.${year}.nc.part
+  cdo -O -s -f nc4 -z zip_4 -b F32  -setattribute,"${v}@units=${units}","${v}@standard_name=${std_name}","${v}@long_name=${long_name}"  "$@" "$part"
+  mv "$part" "${out_dir}/${v}.${year}.nc"
+}
+
+t=$tmp
+daily temp degC          air_temperature       "daily mean air temperature at 2m" \
+  -setname,temp -subc,273.15 -daymean "$t/tmp.nc"  & pids+=($!)
+daily tmax degC          air_temperature       "daily maximum air temperature at 2m" \
+  -setname,tmax -subc,273.15 -daymax  "$t/tmax.nc" & pids+=($!)
+daily rain "mm s-1"      precipitation_flux    "daily mean precipitation rate (daily sum / 86400)" \
+  -setname,rain -divc,86400  -daysum  "$t/pre.nc"  & pids+=($!)
+daily patm Pa            surface_air_pressure  "daily mean surface air pressure" \
+  -setname,patm              -daymean "$t/pres.nc" & pids+=($!)
+daily ppfd "mol m-2 s-1" surface_downwelling_photosynthetic_photon_flux_in_air \
+                         "daily mean PPFD (daily mean tswrf x 2.04e-6 mol/J)" \
+  -setname,ppfd -mulc,2.04e-6 -daymean "$t/tswrf.nc" & pids+=($!)
+daily wind "m s-1"       wind_speed            "daily mean wind speed (of 6-hourly sqrt(u2+v2))" \
+  -daymean -expr,'wind=sqrt(ugrd*ugrd+vgrd*vgrd)' -merge "$t/ugrd.nc" "$t/vgrd.nc" & pids+=($!)
+# vpd per 6-hourly step: e from spfh and pres, esat with the Magnus formula used in rsofun/ingestr
+daily vpd Pa             water_vapor_saturation_deficit_in_air "daily mean vapour pressure deficit (of 6-hourly values)" \
+  -daymean -expr,'_tc=tmp-273.15; _e=spfh*pres/(0.622+0.378*spfh); vpd=611.0*exp(17.27*_tc/(_tc+237.3))-_e; vpd=(vpd<0)?0:vpd' \
+  -merge "$t/tmp.nc" "$t/spfh.nc" "$t/pres.nc" & pids+=($!)
+wait_all
+
+echo "${year}: wrote ${out_vars[*]} to ${out_dir}"

@@ -1,7 +1,7 @@
 # DBEN
 
 
-Next steps:
+## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
       - tair: Air temperature (deg C)
@@ -66,28 +66,17 @@ Notes:
   costs nothing extra and replaces the current constant `wind = 1`.
 
 ### Workflow
+0. Download data manually as described in `data-raw/download_forcing.R`
 
-1. **`data-raw/proc_crujra_daily.sh <year>`** (one script, one SLURM array task per year 1901–2025):
-   - load the tools first. CDO and NCO are not on the PATH by default on UBELIX:
-     ```bash
-     module load CDO    # tested with CDO/2.4.4-gompi-2024a
-     module load NCO    # only needed for ncatted
-     ```
-   - `zcat` the 8 needed inputs of that year (`tmp tmax pre pres spfh ugrd vgrd` + `tswrf`) into
-     `$TMPDIR`. Never `gunzip` in place in the archive.
-   - one CDO call per output variable, writing compressed netCDF4 into `GCB2026_inputs/crujra3_daily/<var>.<year>.nc`:
-     ```bash
-     cdo -f nc4 -z zip_4 -setname,temp -subc,273.15 -daymean               tmp.nc   temp.$y.nc
-     cdo -f nc4 -z zip_4 -setname,tmax -subc,273.15 -daymax                tmax.nc  tmax.$y.nc
-     cdo -f nc4 -z zip_4 -setname,rain -divc,86400  -daysum                pre.nc   rain.$y.nc
-     cdo -f nc4 -z zip_4 -setname,patm              -daymean               pres.nc  patm.$y.nc
-     cdo -f nc4 -z zip_4 -setname,ppfd -mulc,2.04e-6 -daymean              tswrf.nc ppfd.$y.nc
-     cdo -f nc4 -z zip_4 -daymean -expr,'wind=sqrt(ugrd*ugrd+vgrd*vgrd)'   -merge ugrd.nc vgrd.nc wind.$y.nc
-     cdo -f nc4 -z zip_4 -daymean -expr,'_tc=tmp-273.15; _e=spfh*pres/(0.622+0.378*spfh); vpd=611.0*exp(17.27*_tc/(_tc+237.3))-_e; vpd=(vpd<0)?0:vpd' \
-                                                                            -merge tmp.nc spfh.nc pres.nc vpd.$y.nc
-     ```
-     followed by `ncatted` to set the `units` of each output.
-   - delete the `$TMPDIR` copies.
+1. **[`data-raw/proc_crujra_daily.sh`](data-raw/proc_crujra_daily.sh)** (implemented; one SLURM array task per year 1901–2025):
+   ```bash
+   cd ~/GitHub/geco-bern/DBEN_global
+   sbatch data-raw/proc_crujra_daily.sh                # all years
+   sbatch --array=1950 data-raw/proc_crujra_daily.sh   # single year
+   ```
+   Tested for year 2000: ~40 s per year on 4 cores, ~600 MB output per year (~75 GB for 1901–2025).
+   It matches an independent numpy recomputation at Bern to float32 precision.
+   Years whose outputs already exist are skipped (`FORCE=1` recomputes them).
 2. **Merge years** per variable (`cdo mergetime` → `<var>.1901-2025.daily.nc`). Rechunk along time
    (e.g. `nccopy -c time/45625,lat/1,lon/1`) only if per-gridcell extraction in step 3 turns out too slow.
 3. **`analysis/01_prepare_forcing.R`**: extract the daily time series per gridcell, add `co2`
@@ -96,23 +85,8 @@ Notes:
    `rsofun:::build_forcing()` limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr`
    CRU forcing at the example sites.
 
-### Assessment of `data-raw/CRUJRA_4_GUESS/*.sh`
-They are not as short as needed, and as written they would not run on our data:
-- **Wrong input paths**: they read `crujra3/<var>/crujra...nc.gz`, but all files sit directly in `crujra3/`.
-- **`proc.insol.daily.sh` cannot work**: `dswrf` does not exist in GCB2026 `crujra3/`. Its
-  "daily sum / 86400" assumed accumulated J m-2 per 6 h. For `tswrf` (a 6-hourly mean in W m-2)
-  that would be off by a factor of 21600. Use `daymean` of `tswrf` instead.
-- **Wrong or missing quantities**: `proc.temp.daily.sh` only produces `tmax` (no daily mean `tmp`);
-  `proc.rhum.daily.sh` produces relative humidity, but BiomeEP needs `vpd`; nothing produces `patm`.
-- **Unneeded for BiomeEP**: monthly files, the LPJ-GUESS-specific `ncpdq` reordering, `ncrename`/`ncatted`
-  boilerplate per year, the commented-out rechunking and wet-day code, and the stale `crujra.v2.0` names.
-- **Unsafe I/O**: `gunzip`/`gzip` in place in the restricted archive. This is slow, not safe to
-  parallelise, and leaves the archive modified if a job dies. Inputs used by two scripts (`tmp`)
-  are decompressed twice.
 
-The five scripts (~490 lines) reduce to the single per-year script in step 1 (~40 lines), parallelised over years.
-
-
+## Plan: run BiomeEP
 ```
 drivers_biomee$forcing # daily values for: date,hod,temp,rain,vpd,ppfd,patm,wind,co2
 drivers_biomee$site_info # lon, lat, elv
