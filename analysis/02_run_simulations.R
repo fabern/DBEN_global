@@ -98,7 +98,8 @@ site_iter <- 1
   # Derive D-BEN outputs ----
   # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
   out_DBEN <- postprocess_output_for_AI4PEX_DBEN(curr_site_res, curr_site_drv)
-
+  
+  
   # plot the crucial (priority 3) size-class outputs, averaged over 1996-2025
   plot3_DBEN_size <- c(out_DBEN$POOLS[c("nstem_size", "cwood_size")],
                        out_DBEN$FLUXES[c("WBgrowth_size", "cmort", "stemmort")]) |>
@@ -112,8 +113,21 @@ site_iter <- 1
     geom_col() + facet_grid(name ~ ., scales = "free_y") + theme_bw() +
     theme(axis.text.x = element_text(angle = 90)) + labs(x = "DBH size class (cm)", y = "mean 1996-2025")
 
+  # plot time series of the outputs by PFT
+  plot3_DBEN_pft <- out_DBEN$FLUXES[c("gpp", "BAgrowth", "WBgrowth")] |>
+    purrr::imap(\(df, name) df |>
+                  select(year, pft, value = all_of(name)) |>
+                  mutate(name = paste0(name, "\n(", attr(df, "units"), ")"))) |>
+    bind_rows() |>
+    ggplot(aes(x = year, y = value, color = as.factor(pft))) +
+    geom_line() + facet_grid(name ~ ., scales = "free_y") + theme_bw() +
+    labs(x = "year", y = NULL, color = "PFT")
+
+  # time series on top of the size-class distributions
+  plot3_DBEN <- patchwork::wrap_plots(plot3_DBEN_pft, plot3_DBEN_size, ncol = 1, heights = c(3, 5))
+
   ggsave(
-    plot3_DBEN_size, width = 2400, height = 2400, units = "px",
+    plot3_DBEN, width = 2400, height = 3600, units = "px",
     filename = file.path(
       out_path,
       paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot3_DBEN_size.png")))
