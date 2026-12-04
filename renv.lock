@@ -1,6 +1,6 @@
 {
   "R": {
-    "Version": "4.5.3",
+    "Version": "4.5.1",
     "Repositories": [
       {
         "Name": "CRAN",
@@ -446,8 +446,7 @@
       "NeedsCompilation": "yes",
       "Author": "Pavel Michna [aut], Milton Woods [aut, cre]",
       "Maintainer": "Milton Woods <miltonjwoods@gmail.com>",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "Encoding": "UTF-8"
+      "Repository": "CRAN"
     },
     "Rcpp": {
       "Package": "Rcpp",
@@ -479,6 +478,45 @@
       "VignetteBuilder": "Rcpp",
       "NeedsCompilation": "yes",
       "Author": "Dirk Eddelbuettel [aut, cre] (ORCID: <https://orcid.org/0000-0001-6419-907X>), Romain Francois [aut] (ORCID: <https://orcid.org/0000-0002-2444-4226>), JJ Allaire [aut] (ORCID: <https://orcid.org/0000-0003-0174-9868>), Kevin Ushey [aut] (ORCID: <https://orcid.org/0000-0003-2880-7407>), Qiang Kou [aut] (ORCID: <https://orcid.org/0000-0001-6786-5453>), Nathan Russell [aut], Iñaki Ucar [aut] (ORCID: <https://orcid.org/0000-0001-6403-5550>), Doug Bates [aut] (ORCID: <https://orcid.org/0000-0001-8316-9503>), John Chambers [aut]",
+      "Maintainer": "Dirk Eddelbuettel <edd@debian.org>",
+      "Repository": "CRAN"
+    },
+    "RcppEigen": {
+      "Package": "RcppEigen",
+      "Version": "0.5.0.1-1",
+      "Source": "Repository",
+      "Type": "Package",
+      "Title": "'Rcpp' Integration for the 'Eigen' Templated Linear Algebra Library",
+      "Date": "2026-11-23",
+      "Authors@R": "c(person(\"Doug\", \"Bates\", role = \"aut\", comment = c(ORCID = \"0000-0001-8316-9503\")), person(\"Dirk\", \"Eddelbuettel\", role = c(\"aut\", \"cre\"), email = \"edd@debian.org\", comment = c(ORCID = \"0000-0001-6419-907X\")), person(\"Romain\", \"Francois\", role = \"aut\", comment = c(ORCID = \"0000-0002-2444-4226\")), person(\"Yixuan\", \"Qiu\", role = \"aut\", comment = c(ORCID = \"0000-0003-0109-6692\")), person(\"Authors of\", \"Eigen\", role = \"cph\", comment = \"Authorship and copyright in included Eigen library as detailed in inst/COPYRIGHTS\"))",
+      "Copyright": "See the file COPYRIGHTS for various Eigen copyright details",
+      "Description": "R and 'Eigen' integration using 'Rcpp'. 'Eigen' is a C++ template library for linear algebra: matrices, vectors, numerical solvers and related algorithms.  It supports dense and sparse matrices on integer, floating point and complex numbers, decompositions of such matrices, and solutions of linear systems. Its performance on many algorithms is comparable with some of the best implementations based on 'Lapack' and level-3 'BLAS'. The 'RcppEigen' package includes the header files from the 'Eigen' C++ template library. Thus users do not need to install 'Eigen' itself in order to use 'RcppEigen'. Since version 3.1.1, 'Eigen' is licensed under the Mozilla Public License (version 2); earlier version were licensed under the GNU LGPL version 3 or later. 'RcppEigen' (the 'Rcpp' bindings/bridge to 'Eigen') is licensed under the GNU GPL version 2 or later, as is the rest of 'Rcpp'.",
+      "License": "GPL (>= 2) | file LICENSE",
+      "LazyLoad": "yes",
+      "Depends": [
+        "R (>= 3.6.0)"
+      ],
+      "LinkingTo": [
+        "Rcpp"
+      ],
+      "Imports": [
+        "Rcpp (>= 0.11.0)",
+        "stats",
+        "utils"
+      ],
+      "Suggests": [
+        "Matrix",
+        "inline",
+        "tinytest",
+        "pkgKitten",
+        "microbenchmark"
+      ],
+      "URL": "https://github.com/RcppCore/RcppEigen, https://dirk.eddelbuettel.com/code/rcpp.eigen.html",
+      "BugReports": "https://github.com/RcppCore/RcppEigen/issues",
+      "RoxygenNote": "6.0.1",
+      "VignetteBuilder": "Rcpp",
+      "NeedsCompilation": "yes",
+      "Author": "Doug Bates [aut] (ORCID: <https://orcid.org/0000-0001-8316-9503>), Dirk Eddelbuettel [aut, cre] (ORCID: <https://orcid.org/0000-0001-6419-907X>), Romain Francois [aut] (ORCID: <https://orcid.org/0000-0002-2444-4226>), Yixuan Qiu [aut] (ORCID: <https://orcid.org/0000-0003-0109-6692>), Authors of Eigen [cph] (Authorship and copyright in included Eigen library as detailed in inst/COPYRIGHTS)",
       "Maintainer": "Dirk Eddelbuettel <edd@debian.org>",
       "Repository": "CRAN"
     },
@@ -2694,8 +2732,7 @@
       "NeedsCompilation": "no",
       "Author": "Baptiste Auguie [aut, cre], Anton Antonov [ctb]",
       "Maintainer": "Baptiste Auguie <baptiste.auguie@gmail.com>",
-      "Repository": "RSPM",
-      "Encoding": "UTF-8"
+      "Repository": "CRAN"
     },
     "gtable": {
       "Package": "gtable",
@@ -3684,6 +3721,58 @@
       "Maintainer": "Lionel Henry <lionel@posit.co>",
       "Repository": "CRAN"
     },
+    "map2tidy": {
+      "Package": "map2tidy",
+      "Version": "2.1.4.9000",
+      "Source": "GitHub",
+      "Title": "Map Spatio-temporal NetCDF Stacks Along Time",
+      "Authors@R": "c( person( given = \"Benjamin\", family = \"Stocker\", email = \"benjamin.stocker@gmail.com\", role = c(\"aut\", \"cre\"), comment = c(ORCID = \"0000-0003-2697-9096\")), person( given = \"Fabian\", family = \"Bernhard\", email = \"fabian.bernhard@alumni.epfl.ch\", role = c(\"aut\"), comment = c(ORCID = \"0000-0003-0338-0961\")) )",
+      "Description": "Make geospatial data with a time dimension into a tidy format. Facilitates temporal analysis on a location basis.",
+      "Depends": [
+        "R (>= 4.2)"
+      ],
+      "Imports": [
+        "rlang",
+        "methods",
+        "dplyr",
+        "purrr",
+        "tidyr",
+        "ncdf4",
+        "tidync",
+        "CFtime",
+        "readr",
+        "parallelly",
+        "multidplyr",
+        "utils",
+        "stats"
+      ],
+      "Suggests": [
+        "rmarkdown",
+        "covr",
+        "testthat",
+        "knitr",
+        "ggplot2",
+        "lubridate",
+        "here"
+      ],
+      "License": "AGPL-3",
+      "Encoding": "UTF-8",
+      "Roxygen": "list(markdown = TRUE)",
+      "RoxygenNote": "7.3.2",
+      "VignetteBuilder": "knitr",
+      "ByteCompile": "true",
+      "URL": "https://github.com/geco-bern/map2tidy",
+      "BugReports": "https://github.com/geco-bern/map2tidy/issues",
+      "Author": "Benjamin Stocker [aut, cre] (ORCID: <https://orcid.org/0000-0003-2697-9096>), Fabian Bernhard [aut] (ORCID: <https://orcid.org/0000-0003-0338-0961>)",
+      "Maintainer": "Benjamin Stocker <benjamin.stocker@gmail.com>",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "geco-bern",
+      "RemoteRepo": "map2tidy",
+      "RemoteRef": "main",
+      "RemoteSha": "0e2f806bef8f17b4b06c79e40ca2de395b089dde",
+      "Remotes": "tidync"
+    },
     "memoise": {
       "Package": "memoise",
       "Version": "2.0.1",
@@ -3952,42 +4041,40 @@
       "NeedsCompilation": "yes",
       "Author": "David Pierce [aut, cre] (<https://orcid.org/0000-0002-2453-9030>)",
       "Maintainer": "David Pierce <dpierce@ucsd.edu>",
-      "Repository": "https://packagemanager.posit.co/cran/latest",
-      "Encoding": "UTF-8"
+      "Repository": "CRAN"
     },
     "ncmeta": {
       "Package": "ncmeta",
-      "Version": "0.4.0",
+      "Version": "0.5.0",
       "Source": "Repository",
       "Title": "Straightforward 'NetCDF' Metadata",
-      "Authors@R": "c(person(\"Michael\", \"Sumner\", email = \"mdsumner@gmail.com\", role = c(\"aut\", \"cre\")),  person(\"Tomas\", \"Remenyi\", role = \"ctb\"),  person(\"Ben\", \"Raymond\", role = \"ctb\"),  person(\"David\", \"Blodgett\", role = \"ctb\"),  person(\"Milton\", \"Woods\", role = \"ctb\"))",
-      "Description": "Extract metadata from 'NetCDF' data sources, these can be files, file handles or servers. This package leverages and extends the lower level functions of the 'RNetCDF' package  providing a consistent set of functions that all return data frames. We introduce named concepts  of 'grid', 'axis' and 'source' which are all meaningful entities without formal definition in the  'NetCDF' library <https://www.unidata.ucar.edu/software/netcdf/>. 'RNetCDF' matches the library  itself with only the named concepts of 'variables', 'dimensions' and 'attributes'.",
+      "Authors@R": "c(person(\"Michael\", \"Sumner\", email = \"mdsumner@gmail.com\", role = c(\"aut\", \"cre\", \"cph\")),  person(\"Tomas\", \"Remenyi\", role = \"ctb\"),  person(\"Ben\", \"Raymond\", role = \"ctb\"),  person(\"David\", \"Blodgett\", role = \"ctb\"),  person(\"Milton\", \"Woods\", role = \"ctb\"),  person(\"Patrick\", \"Van Laake\", role = \"ctb\"))",
+      "Description": "Extract metadata from 'NetCDF' data sources, these can be files, file handles or servers. This package leverages and extends the lower level functions of the 'RNetCDF' package  providing a consistent set of functions that all return data frames. We introduce named concepts  of 'grid', 'axis' and 'source' which are all meaningful entities without formal definition in the  'NetCDF' library <https://www.unidata.ucar.edu/software/netcdf>. 'RNetCDF' matches the library  itself with only the named concepts of 'variables', 'dimensions' and 'attributes'.",
       "Depends": [
         "R (>= 3.3.0)"
       ],
       "License": "GPL-3",
       "Encoding": "UTF-8",
-      "RoxygenNote": "7.3.0",
       "Imports": [
         "dplyr",
         "rlang",
         "RNetCDF",
         "tibble",
         "stats",
-        "tidyr",
+        "tidyr (>= 1.0.0)",
         "CFtime"
       ],
       "Suggests": [
-        "testthat",
-        "covr"
+        "testthat"
       ],
       "URL": "https://github.com/hypertidy/ncmeta, https://hypertidy.github.io/ncmeta/",
       "BugReports": "https://github.com/hypertidy/ncmeta/issues",
       "ByteCompile": "TRUE",
+      "Config/roxygen2/version": "8.0.0",
       "NeedsCompilation": "no",
-      "Author": "Michael Sumner [aut, cre], Tomas Remenyi [ctb], Ben Raymond [ctb], David Blodgett [ctb], Milton Woods [ctb]",
+      "Author": "Michael Sumner [aut, cre, cph], Tomas Remenyi [ctb], Ben Raymond [ctb], David Blodgett [ctb], Milton Woods [ctb], Patrick Van Laake [ctb]",
       "Maintainer": "Michael Sumner <mdsumner@gmail.com>",
-      "Repository": "https://packagemanager.posit.co/cran/latest"
+      "Repository": "CRAN"
     },
     "nlme": {
       "Package": "nlme",
@@ -4136,6 +4223,39 @@
       "NeedsCompilation": "no",
       "Author": "Gábor Csárdi [aut, cre]",
       "Maintainer": "Gábor Csárdi <csardi.gabor@gmail.com>",
+      "Repository": "CRAN"
+    },
+    "parallelly": {
+      "Package": "parallelly",
+      "Version": "1.50.0",
+      "Source": "Repository",
+      "Title": "Enhancing the 'parallel' Package",
+      "Depends": [
+        "R (>= 3.3.0)"
+      ],
+      "Imports": [
+        "parallel",
+        "tools",
+        "utils"
+      ],
+      "Suggests": [
+        "commonmark",
+        "base64enc"
+      ],
+      "VignetteBuilder": "parallelly",
+      "Authors@R": "c( person(\"Henrik\", \"Bengtsson\", role = c(\"aut\", \"cre\", \"cph\"), email = \"henrikb@braju.com\", comment = c(ORCID = \"0000-0002-7579-5165\")), person(\"Mike\", \"Cheng\", role = c(\"ctb\"), email = \"mikefc@coolbutuseless.com\") )",
+      "Description": "Utility functions that enhance the 'parallel' package and support the built-in parallel backends of the 'future' package.  For example, availableCores() gives the number of CPU cores available to your R process as given by the operating system, 'cgroups' and Linux containers, R options, and environment variables, including those set by job schedulers on high-performance compute clusters. If none is set, it will fall back to parallel::detectCores(). Another example is 'parallel::makeCluster(type = \"RPSOCK\")', which is backward compatible with 'parallel::makeCluster()' while doing a better job in setting up remote cluster workers without the need for configuring the firewall to do port-forwarding to your local computer.",
+      "License": "LGPL (>= 2.1)",
+      "LazyLoad": "TRUE",
+      "ByteCompile": "TRUE",
+      "URL": "https://parallelly.futureverse.org, https://github.com/futureverse/parallelly",
+      "BugReports": "https://github.com/futureverse/parallelly/issues",
+      "Language": "en-US",
+      "Encoding": "UTF-8",
+      "Config/roxygen2/version": "8.1.1",
+      "NeedsCompilation": "yes",
+      "Author": "Henrik Bengtsson [aut, cre, cph] (ORCID: <https://orcid.org/0000-0002-7579-5165>), Mike Cheng [ctb]",
+      "Maintainer": "Henrik Bengtsson <henrikb@braju.com>",
       "Repository": "CRAN"
     },
     "patchwork": {
@@ -5388,15 +5508,15 @@
       "VignetteBuilder": "knitr",
       "Encoding": "UTF-8",
       "Config/testthat/edition": "3",
+      "Author": "Benjamin Stocker [aut, cre] (ORCID: <https://orcid.org/0000-0003-2697-9096>), Koen Hufkens [aut] (ORCID: <https://orcid.org/0000-0002-5070-8109>), Josefa Arán Paredes [aut] (ORCID: <https://orcid.org/0009-0006-7176-2311>), Laura Marqués [ctb] (ORCID: <https://orcid.org/0000-0002-3593-5557>), Mayeul Marcadella [ctb] (ORCID: <https://orcid.org/0000-0001-8555-3808>), Ensheng Weng [ctb] (ORCID: <https://orcid.org/0000-0002-1858-4847>), Fabian Bernhard [aut] (ORCID: <https://orcid.org/0000-0003-0338-0961>), Geocomputation and Earth Observation, University of Bern [cph, fnd]",
+      "Maintainer": "Benjamin Stocker <benjamin.stocker@gmail.com>",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteRepo": "rsofun",
       "RemoteUsername": "geco-bern",
       "RemotePkgRef": "geco-bern/rsofun@722d0c5babe7a46943af0f00fe28334725851eef",
       "RemoteRef": "722d0c5babe7a46943af0f00fe28334725851eef",
-      "RemoteSha": "722d0c5babe7a46943af0f00fe28334725851eef",
-      "Author": "Benjamin Stocker [aut, cre] (ORCID: <https://orcid.org/0000-0003-2697-9096>), Koen Hufkens [aut] (ORCID: <https://orcid.org/0000-0002-5070-8109>), Josefa Arán Paredes [aut] (ORCID: <https://orcid.org/0009-0006-7176-2311>), Laura Marqués [ctb] (ORCID: <https://orcid.org/0000-0002-3593-5557>), Mayeul Marcadella [ctb] (ORCID: <https://orcid.org/0000-0001-8555-3808>), Ensheng Weng [ctb] (ORCID: <https://orcid.org/0000-0002-1858-4847>), Fabian Bernhard [aut] (ORCID: <https://orcid.org/0000-0003-0338-0961>), Geocomputation and Earth Observation, University of Bern [cph, fnd]",
-      "Maintainer": "Benjamin Stocker <benjamin.stocker@gmail.com>"
+      "RemoteSha": "722d0c5babe7a46943af0f00fe28334725851eef"
     },
     "rstudioapi": {
       "Package": "rstudioapi",
@@ -6231,6 +6351,48 @@
       "Config/testthat/edition": "3",
       "NeedsCompilation": "no",
       "Repository": "RSPM"
+    },
+    "tidync": {
+      "Package": "tidync",
+      "Version": "0.5.0",
+      "Source": "Repository",
+      "Title": "Tidy Approach to 'NetCDF' Data Exploration and Extraction",
+      "Authors@R": "c(person(\"Michael\", \"Sumner\", email = \"mdsumner@gmail.com\", role = c(\"aut\", \"cre\", \"cph\")),  person(\"Simon\", \"Wotherspoon\", role = \"ctb\"),  person(\"Tomas\", \"Remenyi\", role = \"ctb\"),  person(\"Ben\", \"Raymond\", role = \"ctb\"),  person(\"Jakub\", \"Nowosad\", role = \"ctb\"),  person(\"Tim\", \"Lucas\", role = \"ctb\"),  person(\"Hadley\", \"Wickham\", role = \"ctb\"),  person(\"Adrian\", \"Odenweller\", role = \"ctb\"),  person(\"Patrick\", \"Van Laake\", role = \"ctb\"),  person(\"Fabian\", \"Bernhard\", role = \"ctb\"))",
+      "Description": "Tidy tools for 'NetCDF' data sources. Explore the contents of a  'NetCDF' source (file or URL) presented as variables organized by grid with a  database-like interface. The hyper_filter() interactive function translates the  filter value or index expressions to array-slicing form. No data is read until  explicitly requested, as a data frame or list of arrays via hyper_tibble() or  hyper_array().",
+      "Depends": [
+        "R (>= 4.1.0)"
+      ],
+      "License": "GPL-3",
+      "Encoding": "UTF-8",
+      "ByteCompile": "true",
+      "Imports": [
+        "dplyr (>= 1.1.0)",
+        "ncdf4",
+        "ncmeta (>= 0.5.0)",
+        "RNetCDF (>= 1.9-1)",
+        "rlang",
+        "tibble",
+        "tidyr (>= 1.0.0)",
+        "CFtime (>= 1.4.0)"
+      ],
+      "Suggests": [
+        "ggplot2",
+        "knitr",
+        "mirai",
+        "rmarkdown",
+        "testthat",
+        "covr",
+        "cubelyr"
+      ],
+      "SystemRequirements": "netcdf udunits-2",
+      "URL": "https://docs.ropensci.org/tidync/",
+      "BugReports": "https://github.com/ropensci/tidync/issues",
+      "VignetteBuilder": "knitr",
+      "Config/roxygen2/version": "8.0.0",
+      "NeedsCompilation": "no",
+      "Author": "Michael Sumner [aut, cre, cph], Simon Wotherspoon [ctb], Tomas Remenyi [ctb], Ben Raymond [ctb], Jakub Nowosad [ctb], Tim Lucas [ctb], Hadley Wickham [ctb], Adrian Odenweller [ctb], Patrick Van Laake [ctb], Fabian Bernhard [ctb]",
+      "Maintainer": "Michael Sumner <mdsumner@gmail.com>",
+      "Repository": "CRAN"
     },
     "tidyr": {
       "Package": "tidyr",

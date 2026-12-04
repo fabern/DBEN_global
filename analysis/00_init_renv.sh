@@ -22,6 +22,7 @@ if [[ -n "${SLURM_JOB_ID:-}" ]]; then
     # System libraries needed to compile packages in renv.lock. Load them one per line:
     # a single `module load a b c ...` with this set fails silently (R ends up missing).
     # Use the 2025a netCDF: the default netCDF (2024a) does not work together with R/4.5.1-gfbf-2025a.
+    #      NOTE: for manual checking: ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global; srun --cpus-per-task=10 --qos=job_icpu-stocker --account=invest --pty bash -i
     module purge
     module load R/4.5.1-gfbf-2025a
     module load NLopt/2.10.0-GCCcore-14.2.0     # nloptr (rsofun)
