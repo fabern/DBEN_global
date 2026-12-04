@@ -54,13 +54,6 @@
 #   - states.nc
 #   - management.nc
 
-# TODO: aggregate 6-hourly climate forcing to daily values
-#       -> plan documented in README.md, section "Plan: daily BiomeEP forcing from GCB2026 CRUJRA"
-#       (based on LPJGuess workflow https://github.com/MagicForrest/CRUJRA_4_GUESS GPL v3.0)
-#       1) aggregate daily values
-#       2) calculate derived quantities only where BiomeEP needs them (wind speed, vpd)
-#       3) [unneeded: produce monthly files]
-
 # CRUJRA contain (read from the netCDF headers of crujra.v4.10.5d.<var>.<year>.365d.noc.nc):
 #   All files: netCDF-3 classic, 0.5 deg grid (lat 360: -89.75..89.75, lon 720: -179.75..179.75),
 #   6-hourly (1460 steps/year, stamped at 00/06/12/18h = start of interval),
