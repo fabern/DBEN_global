@@ -19,23 +19,9 @@ echo "Hostname: $(hostname)"
 echo "Working directory: $PWD"   # Is most likely the HOME directory. Allows to check in the log.
 
 if [[ -n "${SLURM_JOB_ID:-}" ]]; then
-    # System libraries needed to compile packages in renv.lock. Load them one per line:
-    # a single `module load a b c ...` with this set fails silently (R ends up missing).
-    # Use the 2025a netCDF: the default netCDF (2024a) does not work together with R/4.5.1-gfbf-2025a.
+    # System libraries needed to compile packages in renv.lock (notes in that file)
     #      NOTE: for manual checking: ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global; srun --cpus-per-task=10 --qos=job_icpu-stocker --account=invest --pty bash -i
-    module purge
-    module load R/4.5.1-gfbf-2025a
-    module load NLopt/2.10.0-GCCcore-14.2.0     # nloptr (rsofun)
-    module load CMake/3.31.3-GCCcore-14.2.0     # nloptr, s2
-    module load UDUNITS/2.2.28-GCCcore-14.2.0   # units, RNetCDF
-    module load PROJ/9.6.2-GCCcore-14.2.0       # sf, terra
-    module load GEOS/3.13.1-GCC-14.2.0          # sf, terra
-    module load netCDF/4.9.3-gompi-2025a        # ncdf4, RNetCDF
-    module load GDAL/3.11.1-foss-2025a          # sf, terra
-    module load cURL/8.11.1-GCCcore-14.2.0      # curl
-    module load libxml2/2.13.4-GCCcore-14.2.0   # xml2
-    module load libarchive/3.7.7-GCCcore-14.2.0
-    module load ICU/76.1-GCCcore-14.2.0         # stringi
+    source analysis/load_modules_ubelix.sh
     Rscript -e 'source("renv/activate.R"); renv::status()'
 else
     echo "SLURM_JOB_ID is unset; skipping the R module load."
