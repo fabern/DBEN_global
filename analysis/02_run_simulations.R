@@ -3,6 +3,7 @@
 # Output of this script is similar to `error <- grsofun_run(par, settings)` but using GCB2026 data
 
 
+# NOTE: if on RStudio Server on UBELIX renv does not load the correct environment, manually run: renv::load()
 library(tidyverse)
 library(rsofun)
 source(here::here("R/prepare_BiomeEP_output.R")) # This is the output postprocessing function
