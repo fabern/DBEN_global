@@ -17,8 +17,8 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D1
 cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D2
 
-# 4. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
-cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D1
+# 5. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
 ```
 
 ## Next steps:
@@ -117,9 +117,9 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    `tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))`,
    land cells only. This replaces merging the years with `cdo mergetime`, which would keep the
    whole-globe chunks and so not speed up per-gridcell reads.
-3. **Stage B: rsofun drivers per band** (`build_drivers_biomee_byLON()`, ~ first half of
+3. **Stage B: rsofun drivers per band** (`build_drivers_biomeEP_byLON()`, ~ first half of
    `grsofun_run_byLON()`; Task 0.3): per DBEN simulation `<sim>` (`D1`, `D2`, `D3`; `settings$simulations`)
-   `data/drivers_biomee/<sim>/drivers_biomee_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell, in the
+   `data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell, in the
    format of `rsofun::biomee_p_model_drivers`: `sitename` (`grid_LON_+007.250_LAT_+046.750`),
    `site_info` (lon, lat, elv), `params_*`, `init_*`, and `forcing` (date, hod, temp, tmax, rain, vpd,
    ppfd, patm, wind, co2). `co2` is joined by year; `elv` is `NA` (required by rsofun, but
@@ -135,11 +135,11 @@ limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr` CRU forci
 
 ## Plan: run BiomeEP
 ```
-drivers_biomee$forcing # daily values for: date,hod,temp,rain,vpd,ppfd,patm,wind,co2
-drivers_biomee$site_info # lon, lat, elv
-drivers_biomee$params_siml # spinupyears,recycle,firstyeartrend,nyeartrend,steps_per_day,do_U_shaped_mortality,do_closedN_run,method_photosynth,method_mortality,do_daily_diagnostics
-drivers_biomee$params_tile # soiltype,FLDCAP,WILTPT,K1,K2,K_nitrogen,MLmixRatio,etaN,LMAmin,fsc_fine,fsc_wood,GR_factor,l_fract,retransN,f_initialBSW,f_N_add,tf_base
-drivers_biomee$params_species # [1] "lifeform"          "phenotype"         "pt"                "alpha_FR"          "rho_FR"           
+drivers_biomeEP$forcing # daily values for: date,hod,temp,rain,vpd,ppfd,patm,wind,co2
+drivers_biomeEP$site_info # lon, lat, elv
+drivers_biomeEP$params_siml # spinupyears,recycle,firstyeartrend,nyeartrend,steps_per_day,do_U_shaped_mortality,do_closedN_run,method_photosynth,method_mortality,do_daily_diagnostics
+drivers_biomeEP$params_tile # soiltype,FLDCAP,WILTPT,K1,K2,K_nitrogen,MLmixRatio,etaN,LMAmin,fsc_fine,fsc_wood,GR_factor,l_fract,retransN,f_initialBSW,f_N_add,tf_base
+drivers_biomeEP$params_species # [1] "lifeform"          "phenotype"         "pt"                "alpha_FR"          "rho_FR"           
                               # [6] "root_r"            "root_zeta"         "Kw_root"           "leaf_size"         "Vmax"             
                               # [11] "Vannual"           "wet_leaf_dreg"     "m_cond"            "alpha_phot"        "gamma_L"          
                               # [16] "gamma_LN"          "gamma_SW"          "gamma_FR"          "tk_crit"           "tk_crit_on"       
@@ -151,18 +151,22 @@ drivers_biomee$params_species # [1] "lifeform"          "phenotype"         "pt"
                               # [46] "CNsw0"             "CNwood0"           "CNroot0"           "CNseed0"           "Nfixrate0"        
                               # [51] "NfixCost0"         "internal_gap_frac" "phiRL"             "LAI_light"         "kphio"            
                               # [56] "beta"              "rd_to_vcmax"       "kc_jmax"           "kphio_par_a"       "kphio_par_b"    
-drivers_biomee$init_cohort # init_cohort_species,init_cohort_nindivs,init_cohort_bl,init_cohort_br,init_cohort_bsw,init_cohort_bHW,init_cohort_seedC,init_cohort_nsc
-drivers_biomee$init_soil   # init_fast_soil_C,init_slow_soil_C,init_Nmineral,N_input
+drivers_biomeEP$init_cohort # init_cohort_species,init_cohort_nindivs,init_cohort_bl,init_cohort_br,init_cohort_bsw,init_cohort_bHW,init_cohort_seedC,init_cohort_nsc
+drivers_biomeEP$init_soil   # init_fast_soil_C,init_slow_soil_C,init_Nmineral,N_input
 ```
 ## Plan: postprocess BiomeEP output
 
-## Plan: merge postprocessed BiomeEP output to NetCDF
-Follow structure of example files in `data-raw/email_example_output_NetCDF/`.
-Output to 
-- `output_biomee/NetCDF/D1/BiomeEP_D1_cwood.nc` etc...
-- `output_biomee/NetCDF/D2/BiomeEP_D2_cwood.nc` etc...
-- `output_biomee/NetCDF/D3/BiomeEP_D3_cwood.nc` etc...
-- `output_biomee/NetCDF/D4/BiomeEP_D4_cwood.nc` etc...
+## Merge postprocessed BiomeEP output to NetCDF
+[`analysis/03_gather_outputs.R`](analysis/03_gather_outputs.R) (`sbatch analysis/03_gather_outputs.sh D1`)
+merges the per-band D-BEN outputs of `02_run_simulations.R`
+(`data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds`) into one global netCDF per variable,
+following the example file in `data-raw/email_example_output_NetCDF/` (netCDF-4, float, dimensions
+`(sizeclass|pft, time, lat, lon)` on the global 0.5° grid, `_FillValue` for cells that were not simulated).
+Output to
+- `data/outputs_biomeEP/NetCDF/D1/BiomeEP_D1_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D2/BiomeEP_D2_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D3/BiomeEP_D3_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D4/BiomeEP_D4_cwood.nc` etc...
 
 
 

@@ -9,31 +9,31 @@ library(rsofun)
 source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the output postprocessing function
 
 # Run BiomeE ----
-drivers_path <- file.path("data/drivers_biomee/D1/drivers_biomee_D1_LON_+007.750.rds")
-out_path     <- file.path("data/outputs_biomee/D1/")
+drivers_path <- file.path("data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_+007.750.rds")
+out_path     <- file.path("data/outputs_biomeEP/D1/")
 raw_output_RDS   <- file.path(out_path, gsub("drivers","results",basename(drivers_path)))
 DBEN_output_RDS  <- file.path(out_path, gsub("drivers","DBEN-output",basename(drivers_path)))
 
-out_path <- file.path("data/output_biomee/D1/")
+out_path <- file.path("data/outputs_biomeEP/D1/")
 dir.create(out_path, recursive = TRUE, showWarnings = FALSE)
 
-# drivers_path <- file.path("pgm-out-2026-12-04__tpwp_", "drivers_biomee_CRUonly.RDS")
+# drivers_path <- file.path("pgm-out-2026-12-04__tpwp_", "drivers_biomeEP_CRUonly.RDS")
 # out_path <- file.path(dirname(drivers_path), "02_run_simulations"); dir.create(out_path, showWarnings = FALSE)
 
 
-drivers_biomee <- readRDS(drivers_path)
+drivers_biomeEP <- readRDS(drivers_path)
 
 
 # TEST CASE:
 # Bern: 46.961148490577216, 7.408135256389391
-drivers_biomee <- drivers_biomee |> 
+drivers_biomeEP <- drivers_biomeEP |> 
   filter(sitename == "grid_LON_+007.750_LAT_+046.750")
 
-drivers_biomee$params_tile[[1]]$f_initialBSW <- 0.2 # TODO: temporary fix until drivers are re-generated
+drivers_biomeEP$params_tile[[1]]$f_initialBSW <- 0.2 # TODO: temporary fix until drivers are re-generated
 # TODO: later run: sbatch analysis/01_prepare_drivers.sh
 
 if (FALSE) {
-  res_biomee_PRECURSOR <- runread_biomee_f(drivers = drivers_biomee, makecheck = TRUE)
+  res_biomee_PRECURSOR <- runread_biomee_f(drivers = drivers_biomeEP, makecheck = TRUE)
   res_biomee <- res_biomee_PRECURSOR |> unnest_wider(data, simplify = FALSE)
   rm(res_biomee_PRECURSOR)
   saveRDS(res_biomee, raw_output_RDS)
@@ -44,7 +44,7 @@ if (FALSE) {
 # Derive D-BEN outputs for all gridcells of the band ----
 # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
 # The per-band files are merged into one NetCDF per variable in step 03 (see README.md).
-out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_biomee, drivers_biomee)
+out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_biomee, drivers_biomeEP)
 saveRDS(out_DBEN, DBEN_output_RDS)
 
 # Plot BiomeE outputs ----
@@ -52,7 +52,7 @@ site_iter <- 1
 # for (site_iter in seq_along(res_biomee$sitename)){
   
   curr_site_res <- res_biomee[site_iter,]
-  curr_site_drv <- drivers_biomee[site_iter,]
+  curr_site_drv <- drivers_biomeEP[site_iter,]
   
   site_iter_name <- res_biomee$sitename[site_iter]
   print(site_iter_name)
