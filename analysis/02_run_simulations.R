@@ -11,7 +11,8 @@ source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the outpu
 # Run BiomeE ----
 drivers_path <- file.path("data/drivers_biomee/D1/drivers_biomee_D1_LON_+007.750.rds")
 out_path     <- file.path("data/outputs_biomee/D1/")
-output_RDS   <- file.path(out_path, gsub("drivers","results",basename(drivers_path)))
+raw_output_RDS   <- file.path(out_path, gsub("drivers","results",basename(drivers_path)))
+DBEN_output_RDS  <- file.path(out_path, gsub("drivers","DBEN-output",basename(drivers_path)))
 
 out_path <- file.path("data/output_biomee/D1/")
 dir.create(out_path, recursive = TRUE, showWarnings = FALSE)
@@ -35,10 +36,16 @@ if (FALSE) {
   res_biomee_PRECURSOR <- runread_biomee_f(drivers = drivers_biomee, makecheck = TRUE)
   res_biomee <- res_biomee_PRECURSOR |> unnest_wider(data, simplify = FALSE)
   rm(res_biomee_PRECURSOR)
-  saveRDS(res_biomee, output_RDS)
+  saveRDS(res_biomee, raw_output_RDS)
 } else {
-  res_biomee <- readRDS(output_RDS)
+  res_biomee <- readRDS(raw_output_RDS)
 }
+
+# Derive D-BEN outputs for all gridcells of the band ----
+# (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
+# The per-band files are merged into one NetCDF per variable in step 03 (see README.md).
+out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_biomee, drivers_biomee)
+saveRDS(out_DBEN, DBEN_output_RDS)
 
 # Plot BiomeE outputs ----
 site_iter <- 1
@@ -79,30 +86,28 @@ site_iter <- 1
     plot0_spinup, width = 3200, height = 2400, units = "px",
     filename = file.path(
       out_path, 
-      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot0_spinup.png")))
+      paste0(basename(raw_output_RDS),"_",site_iter,"_",site_iter_name,"_plot0_spinup.png")))
   
   ggsave(
     plot1_sim, width = 3200, height = 2400, units = "px",
     filename = file.path(
       out_path, 
-      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot1_ann_sim.png")))
+      paste0(basename(raw_output_RDS),"_",site_iter,"_",site_iter_name,"_plot1_ann_sim.png")))
   
   ggsave(
     plot2_daily, width = 3200, height = 2400, units = "px",
     filename = file.path(
       out_path, 
-      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot2_daily_sim.png")))
+      paste0(basename(raw_output_RDS),"_",site_iter,"_",site_iter_name,"_plot2_daily_sim.png")))
   
 
   
-  # Derive D-BEN outputs ----
-  # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
-  out_DBEN <- postprocess_output_for_AI4PEX_DBEN(curr_site_res, curr_site_drv)
-  
-  
+  # Plot D-BEN outputs of this gridcell ----
+  out_DBEN_site <- purrr::map(out_DBEN, \(vars) purrr::map(vars, \(df) filter(df, sitename == site_iter_name)))
+
   # plot the crucial (priority 3) size-class outputs, averaged over 1996-2025
-  plot3_DBEN_size <- c(out_DBEN$POOLS[c("nstem_size", "cwood_size")],
-                       out_DBEN$FLUXES[c("WBgrowth_size", "cmort", "stemmort")]) |>
+  plot3_DBEN_size <- c(out_DBEN_site$POOLS[c("nstem_size", "cwood_size")],
+                       out_DBEN_site$FLUXES[c("WBgrowth_size", "cmort", "stemmort")]) |>
     purrr::imap(\(df, name) df |>
                   filter(year >= 1996) |>
                   group_by(sizeclass) |>
@@ -114,7 +119,7 @@ site_iter <- 1
     theme(axis.text.x = element_text(angle = 90)) + labs(x = "DBH size class (cm)", y = "mean 1996-2025")
 
   # plot time series of the outputs by PFT
-  plot3_DBEN_pft <- out_DBEN$FLUXES[c("gpp", "BAgrowth", "WBgrowth")] |>
+  plot3_DBEN_pft <- out_DBEN_site$FLUXES[c("gpp", "BAgrowth", "WBgrowth")] |>
     purrr::imap(\(df, name) df |>
                   select(year, pft, value = all_of(name)) |>
                   mutate(name = paste0(name, "\n(", attr(df, "units"), ")"))) |>
@@ -130,6 +135,8 @@ site_iter <- 1
     plot3_DBEN, width = 2400, height = 3600, units = "px",
     filename = file.path(
       out_path,
-      paste0(basename(output_RDS),"_",site_iter,"_",site_iter_name,"_plot3_DBEN_size.png")))
+      paste0(basename(raw_output_RDS),"_",site_iter,"_",site_iter_name,"_plot3_DBEN_size.png")))
 # }
 # -------------------------------------- -
+  
+  

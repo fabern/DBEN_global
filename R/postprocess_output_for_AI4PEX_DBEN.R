@@ -182,18 +182,24 @@ tidy_biomee_tile <- function(res_biomee, site_meta, years){
   tile <- res_biomee |>
     dplyr::select(sitename, output_annual_tile) |>
     tidyr::unnest(output_annual_tile)
-  daily <- if ("output_daily_tile" %in% names(res_biomee)) {
-    res_biomee |> dplyr::select(sitename, output_daily_tile) |> tidyr::unnest(output_daily_tile)
+  # annual maximum of the daily leaf C, per site (unnesting the daily output of all sites of a band at once
+  # would need several GB). No daily output (do_daily_diagnostics = FALSE): cleaf uses end-of-year leaf C.
+  leafC_max <- if ("output_daily_tile" %in% names(res_biomee)) {
+    res_biomee |>
+      dplyr::transmute(sitename, leafC_max = purrr::map(output_daily_tile, \(daily) {
+        if (is.null(daily) || nrow(daily) == 0) return(NULL)
+        daily |>
+          dplyr::group_by(year) |>
+          dplyr::summarise(leafC_max = max(leafC), .groups = "drop")
+      })) |>
+      tidyr::unnest(leafC_max)
   } else {
     NULL
   }
-  if (!is.null(daily) && nrow(daily) > 0) {
-    leafC_max <- daily |>
-      dplyr::group_by(sitename, year) |>
-      dplyr::summarise(leafC_max = max(leafC), .groups = "drop")
+  if (!is.null(leafC_max) && nrow(leafC_max) > 0) {
     tile <- dplyr::left_join(tile, leafC_max, by = c("sitename", "year"))
   } else {
-    tile$leafC_max <- NA_real_ # no daily output (do_daily_diagnostics = FALSE): cleaf uses end-of-year leaf C
+    tile$leafC_max <- NA_real_
   }
   to_calendar_years(tile, site_meta, years)
 }
