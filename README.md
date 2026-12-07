@@ -4,8 +4,9 @@
 ## TL;DR
 ```sh
 # 0. Download data manually as described in `data-raw/download_forcing.R`
-# 1. Aggregate 6-hourly to daily inputs: 
+# 1. Aggregate 6-hourly to daily inputs and aggregate land use types in LUH2: 
 cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_crujra_daily.sh 
+cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_luh2_DBEN.sh
 
 # 2. setup R environment
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
@@ -14,14 +15,18 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
 # 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1
+# land-use setups, from the D1 drivers of step 3. (see "Land-use simulations D3 and D2" below)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1D3   # D3 (and D1 again in single simulation (more efficient))
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D2
 
 # 5. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D3
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D2
 
 # 3.-5. all at once, as a chain of SLURM jobs with a timing report (analysis/logs/timing-main_<date>.txt)
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3. (map2tidy)
+cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03" bash analysis/main.sh D1D3 D2   # D1D3: step 5. for D1 and D3
 ```
 
 ## Next steps:
@@ -41,13 +46,14 @@ cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 0
 - [x] aggregated 6-hourly CRUJRA to daily based on the minimum input forcing (see [plan below](#plan-daily-biomeep-forcing-from-gcb2026-crujra))
 - [x] setup and run `01_prepare_drivers.R` for a few example coordinates
   - [x] setup simulation `D1`
-  - [ ] setup clearcut and setup simulation `D3`
-  - [ ] setup LUH2 inputs and setup simulation `D2`
+  - [x] setup clearcut and setup simulation `D3`
+  - [x] setup LUH2 inputs (/storage/capacity/occr_geco/data_2/archive/LUH2-GCB2026_chini_2026/)
+  - [x] setup simulation `D2`
   - [ ] (OPTIONAL: setup simulation `D4`)
-- [ ] define needed outputs and setup in `R/postprocess_output_for_AI4PEX_DBEN.R`
+- [x] define needed outputs and setup in `R/postprocess_output_for_AI4PEX_DBEN.R`
 - [x] run simulation `D1` for a few example coordinates in `02_run_simulations.R`
-- [ ] setup `src/run_D1.sh` on UBELIX
-- [ ] gather created outputs for all gridpoints for `D1` to `D3` with `analysis/03_gather_outputs.R` or `src/03_gather_outputs.sh`
+- [x] setup `src/run_D1.sh` on UBELIX
+- [x] gather created outputs for all gridpoints for `D1` to `D3` with `analysis/03_gather_outputs.R` or `src/03_gather_outputs.sh`
 - [ ] hand-in to LUBox
 
 Potentially:
@@ -163,6 +169,58 @@ Checks: monthly totals of `rain` vs. the 6-hourly `pre`; ranges against `rsofun:
 limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr` CRU forcing at the example sites.
 
 
+## Land-use simulations D3 and D2
+D3 and D2 use the land-use (LULUC) capabilities of BiomeEP (several land units (LU) per gridcell,
+`init_lu` and `luc_forcing`, see `vignette("biomee_luluc", package = "rsofun")`). Their drivers are derived per
+band from the D1 drivers of step 01 (same climate and parameters) and are not stored:
+[`R/prepare_BiomeEP_drivers_LULUC.R`](R/prepare_BiomeEP_drivers_LULUC.R). They are run by the same scripts as D1
+([`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh) `<sim>` with `<sim>` = `D1D3`, `D2` or `D2_<year>`;
+same longitude chunks, pinned workers, `SITES`, `SAVE_RAW`, `PLOT_SITES`, `OVERWRITE`), and `bash analysis/main.sh D1D3 D2`
+chains steps 02 and 03. [`R/postprocess_output_LULUC.R`](R/postprocess_output_LULUC.R) combines the forest LUs to
+one forest per unit forest area, which then goes through `postprocess_output_for_AI4PEX_DBEN()` as in D1. With
+`SAVE_RAW=1` the raw output of all LUs goes to `data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds`.
+
+- **D1D3** (`sbatch analysis/02_run_simulations.sh D1D3`): LU `primary` (fraction 1) is D1. On 1 January 1950,
+  half of it moves to the empty LU `regrowth`, which starts from the initial cohorts (seedlings) on the soil, litter and
+  water of the 1949 forest; the wood goes to the product pools. Moving area does not change the per-area state of
+  `primary`, which stays identical to D1 (checked: raw and D-BEN outputs of step 02 and of this run are identical).
+  Outputs: D3 = `primary` until 1949, then `regrowth` (`data/outputs_biomeEP/D3/`, `sbatch analysis/03_gather_outputs.sh D3`),
+  and D1 = `primary` (`data/outputs_biomeEP/D1/`, the same files as `sbatch analysis/02_run_simulations.sh D1`,
+  `sbatch analysis/03_gather_outputs.sh D1`): one run gives both. ~45 s per cell (D1 alone: ~37 s).
+- **D2** (`sbatch data-raw/proc_luh2_DBEN.sh` once, then `sbatch analysis/02_run_simulations.sh D2`): land-use
+  change of LUH2-GCB2026 (`/storage/capacity/occr_geco/data_2/archive/LUH2-GCB2026_chini_2026/`), as in TRENDY S3.
+  [`data-raw/proc_luh2_DBEN.sh`](data-raw/proc_luh2_DBEN.sh) (CDO, ~5 min) aggregates the LUH2 states and transitions
+  1699–2025 to 0.5° and to three LUs, as fractions of the land: `primary` (primf), `secondary` (secdf) and `nonforest`
+  (all other states, no trees), with the transitions primary→secondary (primf_harv), secondary harvest (secmf_harv +
+  secyf_harv, a self-transition that thins all cohorts), primary/secondary→nonforest and nonforest→secondary
+  (`data/luh2_DBEN/`, gitignored). The LU fractions propagated with these transitions match the LUH2 states
+  (max. difference ~1e-8; printed per band). Spin-up with the LU fractions of 1699, the climate of 1901–1920 and the
+  CO2 of 1700–1719, then 1700–2025 with land-use change (1700–1900: climate of 1901–1920 recycled, CO2 of the year).
+  D-BEN outputs per forest area (primary and secondary, weighted by their fractions), reported for 1901–2025;
+  `forest_frac` = primary + secondary fraction of the land. ~100 s per cell with forest (two forest LUs), cells
+  without forest are fast. `D2_<year>` (e.g. `sbatch analysis/02_run_simulations.sh D2_1901`) starts the land-use
+  change in `<year>` (1700–1901): spin-up with the LU fractions of `<year> - 1`; `D2_1901` uses the D1 forcing
+  (no land-use change before 1901). Outputs in `data/outputs_biomeEP/D2_1901/`, `sbatch analysis/03_gather_outputs.sh D2_1901`
+  (netCDF files named `BiomeEP_D2_1901_*.nc`).
+
+Caveats:
+- **Tropical forests die in the D2 spin-up with `kc_jmax = 0.58`**: at the ~278 ppm of 1700–1719, GPP is 0 wherever
+  `mj <= kc_jmax` (see the 18.75° N die-off above). E.g. at 7.75° E 4.75° N and 54.75° W 10.25° S there are no trees
+  after the spin-up, while the D1 spin-up (~301 ppm) and `D2_1901` keep the forest; with `kc_jmax = 0.41`
+  D2 from 1700 keeps it too. Decide on `kc_jmax` (or use `D2_1901`) before the global D2 run.
+- rsofun 722d0c5: the LU presets (`"urban"`, `"cropland"`, ...) have no effect (`prepare_init_lu()` recodes the string
+  `"preset"` instead of the column); the `nonforest` LU stays without trees because the initial cohorts are assigned to
+  the forest LUs only (`init_cohort$lu_index`).
+- Area that moves into a LU that is not empty dilutes its cohorts (no separate young stand): the secondary forest
+  is one stand, without the age structure of a mosaic of harvested patches. A LU is re-seeded only when it was empty,
+  so the secondary forest keeps at least 1% of its trees each year (`luh2_luc_cell(min_remain = 0.01)`); otherwise a
+  harvest of the whole LU would leave it bare for good (~4% of the cells with secondary forest in LUH2-GCB2026).
+  Where LUH2 harvests most of the secondary forest every year (e.g. 7.75° E 4.75° N from 2010: ~93%), its biomass
+  goes to ~0.
+- `nbp` is NaN (NA soil parameters, as in D1); it would not include the harvest and land-use change fluxes
+  (product pools) either.
+
+
 ## Plan: run BiomeEP
 ```
 drivers_biomeEP$forcing # daily values for: date,hod,temp,rain,vpd,ppfd,patm,wind,co2
@@ -197,6 +255,9 @@ Output to
 - `data/outputs_biomeEP/NetCDF/D2/BiomeEP_D2_cwood.nc` etc...
 - `data/outputs_biomeEP/NetCDF/D3/BiomeEP_D3_cwood.nc` etc...
 - `data/outputs_biomeEP/NetCDF/D4/BiomeEP_D4_cwood.nc` etc...
+
+For D2 and D3 (`analysis/02_run_simulations.R` with `D2` or `D1D3`), `forest_frac` and the comments of `forest_frac` and
+`nbp` describe the land-use setup.
 
 
 

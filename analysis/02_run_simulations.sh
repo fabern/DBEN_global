@@ -1,21 +1,23 @@
 #!/usr/bin/bash -l
 #SBATCH --job-name=DBEN_02_run_simulations
 #SBATCH --array=1-36           # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg)
-#SBATCH --time=0-12:00:00      # ~37 s per cell (Bern, 1901 spin-up + 125 years); largest chunk (20-30 deg E)
-                               # ~4100 cells, i.e. ~2.6 h on 16 cores. TODO: tune after a global run
+#SBATCH --time=0-12:00:00      # per cell (1901 spin-up years): D1 ~37 s, D1D3 ~45 s, D2 ~100 s with forest (cells
+                               # without forest are fast). D1 2026-12-07: tasks took up to ~2.5 h on 16 cores
 #SBATCH --account=invest
 #SBATCH --qos=job_icpu-stocker
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16     # cells of a band in parallel (parallel::mclapply)
-#SBATCH --mem-per-cpu=2G       # ~0.45 GB per running cell, plus the band (<1 GB of drivers). TODO: tune
+#SBATCH --cpus-per-task=16     # cells of a band in parallel, one worker per CPU (R/lapply_pinned.R)
+#SBATCH --mem-per-cpu=2G       # ~0.45 GB per running cell, plus the band (D1 ~3 GB; D2 more: forcing from 1700). TODO: tune
 #SBATCH --mail-user=fabian.bernhard@unibe.ch
 #SBATCH --mail-type=fail
 #SBATCH --output=analysis/logs/log-slurm-02_run_simulations-%x_%A_%a.out
 
-# Runs analysis/02_run_simulations.R for one simulation (D1, D2, ...) and one longitude chunk per SLURM
-# array task: BiomeEP for all cells of the driver bands data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds
-# (written by analysis/01_prepare_drivers.sh), and the D-BEN outputs per band
-# data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds (merged by analysis/03_gather_outputs.sh).
+# Runs analysis/02_run_simulations.R for one simulation and one longitude chunk per SLURM array task:
+# <sim> = D1, D1D3 (D1 and D3 in one run), D2 or D2_<year> (e.g. D2_1901: land-use change from 1901), see
+# analysis/02_run_simulations.R. BiomeEP for all cells of the driver bands of step 01
+# (data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_*.rds; D1D3 and D2 are derived from them), and the D-BEN
+# outputs per band data/outputs_biomeEP/<out>/DBEN-output_biomeEP_<out>_LON_*.rds for each D-BEN simulation
+# <out> of the run (D1D3: D1 and D3), merged by analysis/03_gather_outputs.sh <out>.
 # The chunks are the same as in analysis/01_prepare_drivers.sh (same N_CHUNKS), so task i runs the bands
 # that task i of step 01 built. Bands that are up to date are skipped, so failed tasks can be resubmitted
 # with --array=<i>. Environment (see analysis/02_run_simulations.R): OVERWRITE=1 reruns all bands,
@@ -23,11 +25,12 @@
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
 #         sbatch analysis/02_run_simulations.sh D1                  # global, 36 chunks
+#         sbatch analysis/02_run_simulations.sh D1D3                # D1 and D3 (D2: needs data-raw/proc_luh2_DBEN.sh)
 #         sbatch --array=19 analysis/02_run_simulations.sh D1       # test: one chunk, 0 to 10 deg E (contains Bern)
 #         bash analysis/02_run_simulations.sh D1 7.7 7.8            # interactively (inside srun), a longitude range
 #         SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW=1 bash analysis/02_run_simulations.sh D1 7.7 7.8
 #                                                                   # one cell, with raw output and plots (in .../D1/test/)
-#         bash analysis/main.sh D1                                  # steps 01, 02 and 03 as a chain of jobs
+#         bash analysis/main.sh D1D3 D2                             # steps 01, 02 and 03 as a chain of jobs
 
 set -euo pipefail
 

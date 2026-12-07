@@ -3,19 +3,32 @@
 #
 # Usage:  Rscript analysis/02_run_simulations.R <sim> <lon_min> <lon_max>
 #         (analysis/02_run_simulations.sh runs one SLURM array task per longitude chunk, see analysis/main.sh)
-# Runs all driver bands data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds with band centre in
+# <sim>:  D1       mature forest, natural vegetation (the drivers of step 01)
+#         D1D3     D1 and D3 in one run: land unit (LU) "primary" is D1; on 1 Jan 1950 half of it is clear-cut
+#                  and regrows from seedlings in LU "regrowth": D3 (until 1949 the forest that is cut, = D1).
+#                  Writes the D-BEN outputs of D1 and of D3 (D1 identical to the run D1)
+#         D2       land-use change of LUH2-GCB2026 from 1700 (needs data-raw/proc_luh2_DBEN.sh): forest = LUs
+#                  primary and secondary forest, per unit forest area; forest_frac = their fraction of the land
+#         D2_<year>  D2 with land-use change from <year> (1700-1901) instead, e.g. D2_1901: spin-up with the
+#                  forcing of D1 (CO2 of 1901-1920) and the LU fractions of 1900
+#         D1D3 and D2 use the land-use (LULUC) capabilities of BiomeEP; their drivers are derived per band from
+#         the D1 drivers of step 01 (R/prepare_BiomeEP_drivers_LULUC.R) and not stored.
+# Runs all driver bands data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_*.rds with band centre in
 # [lon_min, lon_max] (the cells of a band in parallel, on SLURM_CPUS_PER_TASK cores, one worker pinned to each
-# CPU of the job: R/lapply_pinned.R) and writes per band
-#   data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds  D-BEN outputs (merged to netCDF in step 03)
+# CPU of the job: R/lapply_pinned.R) and writes per band, for each D-BEN simulation <out> of the run
+# (D1: D1; D1D3: D1 and D3; D2, D2_<year>: the same)
+#   data/outputs_biomeEP/<out>/DBEN-output_biomeEP_<out>_LON_*.rds  D-BEN outputs (merged to netCDF in step 03)
+#   data/outputs_biomeEP/<out>/plots/<out>_<sitename>_plot*.png     plots (plot_biomeEP_cell()), only with SAVE_RAW=1
 #   data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds      raw rsofun output, only with SAVE_RAW=1
-#   data/outputs_biomeEP/<sim>/plots/<sim>_<sitename>_plot*.png     plots (plot_biomeEP_cell()), only with SAVE_RAW=1
-# Bands whose D-BEN output is newer than their drivers are skipped, so failed array tasks can simply be resubmitted.
+#                                                                   (D1D3, D2: per LU, as runread_biomee_f() returns it)
+# Bands whose D-BEN outputs are newer than their inputs (drivers; D2: also LUH2, CO2) are skipped, so failed
+# array tasks can simply be resubmitted.
 #
 # Environment variables:
 #   SAVE_RAW=1   also store the raw rsofun output (~5 MB per cell, ~350 GB globally) and plot the cells in PLOT_SITES
 #   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES
 #   SITES        run only these cells (comma-separated sitenames), e.g. to test. Their outputs go to
-#                data/outputs_biomeEP/<sim>/test/, so they never replace a complete band (step 03 ignores them)
+#                data/outputs_biomeEP/<out>/test/, so they never replace a complete band (step 03 ignores them)
 #   OVERWRITE=1  also rerun bands that are up to date
 #   PIN_WORKERS=0  run the cells with parallel::mclapply() instead (workers not pinned to CPUs), e.g. to compare
 #
@@ -28,6 +41,8 @@
 library(tidyverse)
 library(rsofun)
 source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the output postprocessing function
+source(here::here("R/prepare_BiomeEP_drivers_LULUC.R"))      # drivers of D1D3 and D2, from the D1 drivers
+source(here::here("R/postprocess_output_LULUC.R"))           # D-BEN forest of a run with several LUs
 source(here::here("R/plot_BiomeEP_output.R"))                # plot_biomeEP_cell()
 source(here::here("R/lapply_pinned.R"))                      # lapply_pinned(): parallel, workers pinned to CPUs
 
@@ -44,51 +59,113 @@ settings <- list(
   save_raw  = Sys.getenv("SAVE_RAW", if (test_case) "1" else "0") == "1",
   overwrite = Sys.getenv("OVERWRITE", "0") == "1",
   ncores    = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1),
-  pin_workers = Sys.getenv("PIN_WORKERS", "1") == "1"
+  pin_workers = Sys.getenv("PIN_WORKERS", "1") == "1",
+  dir_drivers = here::here("data", "drivers_biomeEP", "D1"),   # all simulations start from the D1 drivers of step 01
+  dir_outputs = here::here("data", "outputs_biomeEP"),
+  # D1D3
+  year_clearcut = 1950,
+  # D2
+  file_luh2_states = here::here("data", "luh2_DBEN", "LUH2_DBEN_states_0.5deg_1699-2025.nc"),
+  file_luh2_trans  = here::here("data", "luh2_DBEN", "LUH2_DBEN_transitions_0.5deg_1699-2024.nc"),
+  file_co2 = "/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs/CO2field/global_co2_ann_1700_2025.txt"
 )
-settings$plot_sites  <- split_sites(Sys.getenv("PLOT_SITES", paste(settings$sites, collapse = ",")))
-settings$dir_drivers <- here::here("data", "drivers_biomeEP", settings$sim)
-settings$dir_out     <- here::here("data", "outputs_biomeEP", settings$sim)
+if (!grepl("^(D1|D1D3|D2|D2_[0-9]{4})$", settings$sim)) {
+  stop("unknown simulation '", settings$sim, "': D1, D1D3 (D1 and D3 in one run; D3 comes from it), D2, ",
+       "or D2_<year> (D2 with land-use change from <year>, e.g. D2_1901)")
+}
+settings$sim_type   <- sub("_[0-9]{4}$", "", settings$sim)                       # D1, D1D3 or D2
+settings$luluc      <- settings$sim_type != "D1"                                   # several LUs
+settings$year_start <- switch(settings$sim_type, D2 = if (settings$sim == "D2") 1700L else as.integer(sub("^D2_", "", settings$sim)),
+                              NA_integer_)                                    # D2: first year with land-use change
+if (settings$sim_type == "D2") stopifnot(settings$year_start >= 1700, settings$year_start <= 1901)
+# D-BEN simulations written by this run: their output name and their forest (see luluc_forest_output())
+settings$forests <- switch(settings$sim_type, D1 = c(D1 = "D1"), D1D3 = c(D1 = "D1", D3 = "D3"),
+                           D2 = stats::setNames("D2", settings$sim))
+settings$plot_sites <- split_sites(Sys.getenv("PLOT_SITES", paste(settings$sites, collapse = ",")))
+settings$dirs_out   <- file.path(settings$dir_outputs, names(settings$forests))    # D-BEN outputs and plots
+settings$dir_raw    <- file.path(settings$dir_outputs, settings$sim)               # raw rsofun output
 if (length(settings$sites) > 0) {   # runs of selected cells: never replace complete bands, always rerun
-  settings$dir_out   <- file.path(settings$dir_out, "test")
+  settings$dirs_out  <- file.path(settings$dirs_out, "test")
+  settings$dir_raw   <- file.path(settings$dir_raw, "test")
   settings$overwrite <- TRUE
 }
-dir.create(settings$dir_out, recursive = TRUE, showWarnings = FALSE)
+for (d in c(settings$dirs_out, if (settings$save_raw) settings$dir_raw)) {
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
+}
 
-files_drivers <- list.files(settings$dir_drivers, full.names = TRUE,
-                            pattern = paste0("^drivers_biomeEP_", settings$sim, "_LON_.*\\.rds$"))
-# no drivers at all for this simulation (in contrast to a chunk without land): fail here, not only in step 03
+files_drivers <- list.files(settings$dir_drivers, full.names = TRUE, pattern = "^drivers_biomeEP_D1_LON_.*\\.rds$")
+# no drivers at all (in contrast to a chunk without land): fail here, not only in step 03
 if (length(files_drivers) == 0) {
-  stop("no driver files drivers_biomeEP_", settings$sim, "_LON_*.rds in ", settings$dir_drivers,
+  stop("no driver files drivers_biomeEP_D1_LON_*.rds in ", settings$dir_drivers,
        ": run step 01 first (analysis/01_prepare_drivers.sh, or bash analysis/main.sh ", settings$sim, ")")
 }
-lon_of_file   <-as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
-files_drivers <- files_drivers[lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]]
+lon_of_file   <- as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
+keep          <- lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]
+files_drivers <- files_drivers[keep]; lon_of_file <- lon_of_file[keep]
+# inputs besides the drivers (a band is rerun when one of them is newer than its outputs)
+inputs_extra <- if (settings$sim_type == "D2") c(settings$file_luh2_states, settings$file_luh2_trans, settings$file_co2) else character(0)
+if (!all(file.exists(inputs_extra))) {
+  stop("missing LUH2 or CO2 input, run data-raw/proc_luh2_DBEN.sh: ", paste(inputs_extra[!file.exists(inputs_extra)], collapse = " "))
+}
+if (settings$sim_type == "D2") df_co2 <- utils::read.table(settings$file_co2, col.names = c("year", "co2"))
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
                 if (settings$pin_workers) "" else " (workers not pinned)",
                 if (length(settings$sites) > 0) paste0(", only cells ", paste(settings$sites, collapse = " ")) else "",
-                settings$dir_out))
+                paste(settings$dirs_out, collapse = " ")))
 
 
 # Run BiomeE per band ----
-# one gridcell; unless the raw output is stored, keep of the daily output only what the
-# postprocessing uses (annual maximum of leafC), so that a band of ~300 cells fits in memory
+# drivers of the band for the simulation: D1 as built by step 01, D1D3 and D2 derived from them
+drivers_for_sim <- function(drivers_D1, lon) {
+  switch(settings$sim_type,
+    D1   = drivers_D1,
+    D1D3 = build_drivers_D1D3(drivers_D1, year_clearcut = settings$year_clearcut),
+    D2   = {
+      luh2 <- read_luh2_band(settings$file_luh2_states, settings$file_luh2_trans, lon = lon,
+                             year0 = settings$year_start - 1)
+      d2  <- build_drivers_D2(drivers_D1, luh2, df_co2, year_start = settings$year_start)
+      chk <- attr(d2, "luh2_check")
+      if (nrow(chk) > 0) message(sprintf("  forest fractions %i: max |simulated - LUH2| primary %.2g, secondary %.2g",
+                                         max(luh2$years_states), max(abs(chk$primary_sim - chk$primary_luh2)),
+                                         max(abs(chk$secondary_sim - chk$secondary_luh2))))
+      d2
+    })
+}
+
+# one gridcell: the D-BEN forest(s) of the run (one tibble each, as the output of runread_biomee_f() for one LU:
+# sitename, output_daily_tile, output_annual_tile, output_annual_cohorts) and, with SAVE_RAW=1 and several LUs,
+# the raw output. Unless the raw output is stored, keep of the daily output only what the postprocessing uses
+# (annual maximum of leafC), so that a band of ~300 cells fits in memory
 run_cell <- function(drivers_cell) {
-  res <- runread_biomee_f(drivers = drivers_cell, makecheck = TRUE) |>
-    unnest_wider(data, simplify = FALSE)
-  if (!settings$save_raw && "output_daily_tile" %in% names(res)) {
-    res$output_daily_tile <- purrr::map(res$output_daily_tile, \(daily) daily[, c("year", "leafC")])
+  trim_daily <- \(daily) if (!settings$save_raw && NROW(daily) > 0) daily[, c("year", "leafC")] else daily
+  res <- runread_biomee_f(drivers = drivers_cell, makecheck = TRUE)
+  if (!settings$luluc) {
+    forest <- unnest_wider(res, data, simplify = FALSE)
+    if ("output_daily_tile" %in% names(forest)) forest$output_daily_tile <- purrr::map(forest$output_daily_tile, trim_daily)
+    return(list(forests = list(D1 = forest), raw = NULL))
   }
-  res
+  raw <- if (settings$save_raw) res
+  for (lu in setdiff(names(res), c("sitename", "aggregated"))) {   # LUs: trim daily output, drop restart state
+    res[[lu]] <- purrr::map(res[[lu]], \(o) {
+      o$output_daily_tile <- trim_daily(o$output_daily_tile)
+      o[setdiff(names(o), c("restart_init_cohort", "restart_init_soil"))]
+    })
+  }
+  forests <- lapply(settings$forests, \(forest) luluc_forest_output(res, drivers_cell, forest = forest,
+                                                                     year_clearcut = settings$year_clearcut))
+  list(forests = forests, raw = raw)
 }
 
 sites_run <- character(0)
-for (file_drivers in files_drivers) {
-  file_out <- file.path(settings$dir_out, sub("^drivers_", "DBEN-output_", basename(file_drivers)))
-  file_raw <- file.path(settings$dir_out, sub("^drivers_", "results_",     basename(file_drivers)))
-  if (!settings$overwrite && file.exists(file_out) && file.mtime(file_out) > file.mtime(file_drivers)) {
-    message("skipped (up to date): ", basename(file_out))
+for (b in seq_along(files_drivers)) {
+  file_drivers <- files_drivers[b]
+  LON       <- sub("^drivers_biomeEP_D1", "", basename(file_drivers))      # e.g. _LON_+007.750.rds
+  files_out <- file.path(settings$dirs_out, paste0("DBEN-output_biomeEP_", names(settings$forests), LON))
+  file_raw  <- file.path(settings$dir_raw, paste0("results_biomeEP_", settings$sim, LON))
+  t_inputs  <- max(file.mtime(c(file_drivers, inputs_extra)))
+  if (!settings$overwrite && all(file.exists(files_out)) && all(file.mtime(files_out) > t_inputs)) {
+    message("skipped (up to date): ", paste(basename(files_out), collapse = ", "))
     next
   }
   t_start <- Sys.time()
@@ -97,7 +174,8 @@ for (file_drivers in files_drivers) {
     drivers_band <- filter(drivers_band, sitename %in% settings$sites)
     if (nrow(drivers_band) == 0) next
   }
-
+  drivers_band <- drivers_for_sim(drivers_band, lon = lon_of_file[b])
+  if (nrow(drivers_band) == 0) next      # D2: no cell with LUH2 data
   t_read <- Sys.time()
 
   # one forked worker per cell, at most ncores at a time, each pinned to its own CPU of the job
@@ -108,7 +186,6 @@ for (file_drivers in files_drivers) {
     parallel::mclapply(seq_len(nrow(drivers_band)), \(i) run_cell(drivers_band[i, ]),
                        mc.cores = settings$ncores, mc.preschedule = FALSE)
   }
-  t_cells <- Sys.time()
   failed <- purrr::map_lgl(res_cells, \(x) is.null(x) || inherits(x, "try-error"))
   if (any(failed)) {
     first_failed <- res_cells[[which(failed)[1]]]
@@ -116,44 +193,54 @@ for (file_drivers in files_drivers) {
                  drivers_band$sitename[which(failed)[1]],
                  if (is.null(first_failed)) "no result (worker killed, out of memory?)" else as.character(first_failed)))
   }
-  res_biomee <- dplyr::bind_rows(res_cells)
-  rm(res_cells)
-
-  # Derive D-BEN outputs for all gridcells of the band
-  # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
-  out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_biomee, drivers_band)
+  t_cells <- Sys.time()
 
   # write to a temporary file first, so that an interrupted task leaves no truncated output
   if (settings$save_raw) {
-    saveRDS(res_biomee, paste0(file_raw, ".tmp")); file.rename(paste0(file_raw, ".tmp"), file_raw)
+    res_raw <- if (settings$luluc) dplyr::bind_rows(purrr::map(res_cells, "raw")) else
+      dplyr::bind_rows(purrr::map(res_cells, \(r) r$forests$D1))
+    saveRDS(res_raw, paste0(file_raw, ".tmp")); file.rename(paste0(file_raw, ".tmp"), file_raw)
+    rm(res_raw)
   }
-  saveRDS(out_DBEN, paste0(file_out, ".tmp")); file.rename(paste0(file_out, ".tmp"), file_out)
+  for (k in seq_along(settings$forests)) {
+    name <- names(settings$forests)[k]
+    res_forest <- dplyr::bind_rows(purrr::map(res_cells, \(r) r$forests[[name]]))
+    # Derive D-BEN outputs for all gridcells of the band
+    # (list of POOLS and FLUXES, one tibble per D-BEN variable, see R/postprocess_output_for_AI4PEX_DBEN.R)
+    out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_forest, drivers_band)
+    if (settings$luluc) out_DBEN <- set_comments_luluc(out_DBEN, settings$forests[[k]], settings$year_clearcut,
+                                                       settings$year_start)
+    saveRDS(out_DBEN, paste0(files_out[k], ".tmp")); file.rename(paste0(files_out[k], ".tmp"), files_out[k])
 
-  # Plot selected cells (needs the full daily output, i.e. SAVE_RAW=1)
-  if (settings$save_raw) {
-    sites_plot <- if (identical(settings$plot_sites, "all")) res_biomee$sitename else
-      intersect(settings$plot_sites, res_biomee$sitename)
-    for (site in sites_plot) {
-      plot_biomeEP_cell(
-        res_cell    = filter(res_biomee, sitename == site),
-        out_DBEN    = out_DBEN,
-        spinupyears = drivers_band$params_siml[[match(site, drivers_band$sitename)]]$spinupyears,
-        dir_plots   = file.path(settings$dir_out, "plots"),
-        prefix      = settings$sim)
+    # Plot selected cells (needs the full daily output, i.e. SAVE_RAW=1)
+    if (settings$save_raw) {
+      sites_plot <- if (identical(settings$plot_sites, "all")) res_forest$sitename else
+        intersect(settings$plot_sites, res_forest$sitename)
+      for (site in sites_plot) {
+        plot_biomeEP_cell(
+          res_cell    = filter(res_forest, sitename == site),
+          out_DBEN    = out_DBEN,
+          spinupyears = drivers_band$params_siml[[match(site, drivers_band$sitename)]]$spinupyears,
+          dir_plots   = file.path(settings$dirs_out[k], "plots"),
+          prefix      = name)
+      }
     }
   }
+  rm(res_cells, res_forest, out_DBEN)
 
   sites_run <- c(sites_run, drivers_band$sitename)
   secs <- \(t0, t1) as.numeric(difftime(t1, t0, units = "secs"))
   message(sprintf("%s: %i cells in %.1f min (read %.0f s, cells %.1f min = %.1f cells/min, postprocess+write %.0f s)",
-                  basename(file_out), nrow(drivers_band), secs(t_start, Sys.time()) / 60, secs(t_start, t_read),
-                  secs(t_read, t_cells) / 60, nrow(drivers_band) / (secs(t_read, t_cells) / 60), secs(t_cells, Sys.time())))
-  rm(drivers_band, res_biomee, out_DBEN)   # free this band's memory before the next band is read
+                  paste(basename(files_out), collapse = ", "), nrow(drivers_band), secs(t_start, Sys.time()) / 60,
+                  secs(t_start, t_read), secs(t_read, t_cells) / 60, nrow(drivers_band) / (secs(t_read, t_cells) / 60),
+                  secs(t_cells, Sys.time())))
+  rm(drivers_band)   # free this band's memory before the next band is read
   invisible(gc())
 }
 
 if (length(settings$sites) > 0 && !all(settings$sites %in% sites_run)) {
   warning("SITES not found in the driver bands between ", settings$lon_range[1], " and ", settings$lon_range[2],
-          " deg E: ", paste(setdiff(settings$sites, sites_run), collapse = " "))
+          " deg E", if (settings$sim_type == "D2") " (or without LUH2 data)", ": ",
+          paste(setdiff(settings$sites, sites_run), collapse = " "))
 }
 # -------------------------------------- -

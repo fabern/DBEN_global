@@ -4,7 +4,8 @@
 #   Stage A (Task 0.1): tidy_crujra_daily()          ~ grsofun::grsofun_tidy()
 #   Stage B (Task 0.3): build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
 #   output: <dir_out_drivers>/<sim>/drivers_biomeEP_<sim>_LON_+007.250.rds, one row per land gridcell,
-#           for each DBEN simulation <sim> in settings$simulations (D1, D2, D3; see below)
+#           for each DBEN simulation <sim> in settings$simulations (D1). The drivers of D2 and D3 are derived
+#           from those of D1 in step 02 (analysis/02_run_simulations.R, R/prepare_BiomeEP_drivers_LULUC.R)
 # Functions are in R/prepare_BiomeEP_drivers.R; inputs come from data-raw/proc_crujra_daily.sh
 # Run on UBELIX as SLURM array over longitude chunks: sbatch analysis/01_prepare_drivers.sh
 # or for a longitude range:                          Rscript analysis/01_prepare_drivers.R 7.2 7.3
@@ -140,7 +141,7 @@ settings <- list(
   dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
   file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
   dir_out_drivers      = here::here("data", "drivers_biomeEP"),     # <sim>/drivers_biomeEP_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
-  simulations          = c("D1"),    # DBEN simulations to build drivers for. TODO: extend to c("D1", "D2", "D3")
+  simulations          = c("D1"),    # DBEN simulations to build drivers for (D2 and D3 are derived from D1 in step 02)
   grid = list(lon_start = -179.75, dlon = 0.5, len_ilon = 720,
               lat_start = -89.75,  dlat = 0.5, len_ilat = 360),
   # longitudes to process (inclusive): from the command line (analysis/01_prepare_drivers.sh
@@ -207,10 +208,8 @@ params_siml_D1 <- list(                                        # From documentat
   method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
   method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
   do_daily_diagnostics  = TRUE)                                # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
-# D2: same spin-up and period as D1 (differs by the LUH2 land-use forcing, see Task 0.3)
-params_siml_D2 <- params_siml_D1
-# D3: TODO: spin-up to 1950, kill all trees in 1950, regrow undisturbed 1950-2025 (76 years)
-# params_siml_D3 <- modifyList(params_siml_D1, list(...))
+# D2, D3: derived from the D1 drivers in step 02 (R/prepare_BiomeEP_drivers_LULUC.R: D3 as clear-cut of half of
+#         the forest on 1 Jan 1950 in the run D1D3; D2 with the LUH2 land-use change, from 1700 or D2_<year>)
 
 # Task 0.2.X: params_soil: actually not needed for BiomeE, only for pmodel
 # paramssoil <- tribble(~layer, ~fsand, ~fclay, ~forg, ~fgravel,
@@ -370,12 +369,8 @@ drivers_common <- list(   # shared by all simulations, unless a simulation overr
 
 drivers_by_sim <- list(
   # D1: Mature forest. Natural vegetation, no land-use change.
-  D1 = c(drivers_common, list(params_siml = params_siml_D1)),
-  # D2: Best representation of current forest. TODO: add LUH2 land-use forcing (e.g. an extra
-  #     element read in build_drivers_biomee_byLON()).
-  D2 = c(drivers_common, list(params_siml = params_siml_D2))
-  # D3: Regrowth after clearcut in 1950. TODO: params_siml_D3, clearcut, choice of vegetation.
-  # D3 = c(drivers_common, list(params_siml = params_siml_D3))
+  D1 = c(drivers_common, list(params_siml = params_siml_D1))
+  # D2, D3: derived from the D1 drivers in step 02 (see above)
 )
 stopifnot(all(settings$simulations %in% names(drivers_by_sim)))
 
@@ -392,7 +387,7 @@ files_drivers <- lapply(setNames(nm = settings$simulations), \(sim)
 
 # e.g. inspect one band of D1:
 # drivers_biomee <- readr::read_rds(files_drivers$D1[1])
-rm(initcohort, initsoil, params_siml_D1, params_siml_D2, paramstile, drivers_common, drivers_by_sim)
+rm(initcohort, initsoil, params_siml_D1, paramstile, drivers_common, drivers_by_sim)
         
 # TODO: if we extract a forcing period that is shorter than the recycle period,
 #       we get no error from biomee, but get NA as output. #TODO: make issue out of this

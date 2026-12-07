@@ -4,7 +4,8 @@
 #                                       simulations in settings$simulations of analysis/01_prepare_drivers.R
 #   02  analysis/02_run_simulations.sh  per simulation, array over the same chunks: task i starts as soon
 #                                       as task i of step 01 has succeeded (aftercorr)
-#   03  analysis/03_gather_outputs.sh   per simulation, once all tasks of its step 02 have succeeded
+#   03  analysis/03_gather_outputs.sh   per D-BEN simulation of the run (D1D3: D1 and D3), once all tasks of
+#                                       its step 02 have succeeded
 #   timing                              once all jobs have ended (also when some failed), writes
 #                                       analysis/logs/timing-main_<date>.txt
 # A job whose dependency failed is cancelled (--kill-on-invalid-dep), so nothing stays pending forever;
@@ -14,7 +15,8 @@
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
 #         bash analysis/main.sh D1                     # steps 01, 02 and 03 for D1
-#         bash analysis/main.sh D1 D2                  # step 01 once, steps 02 and 03 per simulation
+#         bash analysis/main.sh D1D3 D2                # step 01 once, steps 02 and 03 per simulation
+# Simulations (see analysis/02_run_simulations.R): D1, D1D3 (D1 and D3 in one run), D2, D2_<year> (e.g. D2_1901).
 #         STEPS="02 03" bash analysis/main.sh D1       # drivers exist already: skip step 01
 #         DRY_RUN=1 bash analysis/main.sh D1           # only print the sbatch commands
 #         bash analysis/main.sh report analysis/logs/main_<date>.jobs   # timing so far, at any time
@@ -75,6 +77,12 @@ fi
 # Submit the chain ----
 (( $# >= 1 )) || { echo "give the simulations as arguments, e.g.: bash analysis/main.sh D1" >&2; exit 1; }
 sims=("$@")
+for sim in "${sims[@]}"; do
+  [[ $sim =~ ^(D1|D1D3|D2|D2_[0-9]{4})$ ]] ||
+    { echo "unknown simulation ${sim}: D1, D1D3 (D1 and D3 in one run), D2 or D2_<year>" >&2; exit 1; }
+done
+# D-BEN simulations whose outputs a run writes (and step 03 gathers)
+outputs_of() { if [[ $1 == D1D3 ]]; then echo D1 D3; else echo "$1"; fi; }
 STEPS=${STEPS:-01 02 03}
 N_CHUNKS=${N_CHUNKS:-36}
 DRY_RUN=${DRY_RUN:-0}
@@ -122,7 +130,9 @@ for sim in "${sims[@]}"; do
   if has_step 03; then
     prev=${id02:-$id01}
     dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
-    submit "03_gather_outputs_${sim}" "${dep[@]}" analysis/03_gather_outputs.sh "$sim" > /dev/null
+    for out in $(outputs_of "$sim"); do
+      submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "$out" > /dev/null
+    done
   fi
 done
 
