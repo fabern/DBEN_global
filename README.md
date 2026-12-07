@@ -143,7 +143,10 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
    `data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds`, gathered in step `03`.
    ~37 s per cell (1901 spin-up years + 125 years), ~71,000 land cells, i.e. ~730 CPU hours per simulation.
-   `SAVE_RAW=1` also keeps the raw rsofun output (~5 MB per cell); `OVERWRITE=1` reruns bands that are up to date.
+   `SAVE_RAW=1` also keeps the raw rsofun output (~5 MB per cell) and plots the cells in `PLOT_SITES`
+   (`R/plot_BiomeEP_output.R`); `SITES` runs only some cells (outputs in `data/outputs_biomeEP/<sim>/test/`);
+   `OVERWRITE=1` reruns bands that are up to date. Run interactively (without arguments), the script runs the
+   test case: the Bern cell of D1, with raw output and plots.
 
 [`analysis/main.sh`](analysis/main.sh) submits steps 01, 02 and 03 as a chain of SLURM jobs
 (`bash analysis/main.sh D1`, from the login node): task i of step 02 starts when task i of step 01 has

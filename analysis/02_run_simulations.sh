@@ -18,12 +18,15 @@
 # data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds (merged by analysis/03_gather_outputs.sh).
 # The chunks are the same as in analysis/01_prepare_drivers.sh (same N_CHUNKS), so task i runs the bands
 # that task i of step 01 built. Bands that are up to date are skipped, so failed tasks can be resubmitted
-# with --array=<i>. Environment: OVERWRITE=1 reruns all bands, SAVE_RAW=1 also stores the raw rsofun output.
+# with --array=<i>. Environment (see analysis/02_run_simulations.R): OVERWRITE=1 reruns all bands,
+# SAVE_RAW=1 also stores the raw rsofun output and plots the cells in PLOT_SITES, SITES runs only some cells.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
 #         sbatch analysis/02_run_simulations.sh D1                  # global, 36 chunks
 #         sbatch --array=19 analysis/02_run_simulations.sh D1       # test: one chunk, 0 to 10 deg E (contains Bern)
 #         bash analysis/02_run_simulations.sh D1 7.7 7.8            # interactively (inside srun), a longitude range
+#         SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW=1 bash analysis/02_run_simulations.sh D1 7.7 7.8
+#                                                                   # one cell, with raw output and plots (in .../D1/test/)
 #         bash analysis/main.sh D1                                  # steps 01, 02 and 03 as a chain of jobs
 
 set -euo pipefail
