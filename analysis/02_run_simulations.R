@@ -4,7 +4,8 @@
 # Usage:  Rscript analysis/02_run_simulations.R <sim> <lon_min> <lon_max>
 #         (analysis/02_run_simulations.sh runs one SLURM array task per longitude chunk, see analysis/main.sh)
 # Runs all driver bands data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds with band centre in
-# [lon_min, lon_max] (the cells of a band in parallel, on SLURM_CPUS_PER_TASK cores) and writes per band
+# [lon_min, lon_max] (the cells of a band in parallel, on SLURM_CPUS_PER_TASK cores, one worker pinned to each
+# CPU of the job: R/lapply_pinned.R) and writes per band
 #   data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds  D-BEN outputs (merged to netCDF in step 03)
 #   data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds      raw rsofun output, only with SAVE_RAW=1
 #   data/outputs_biomeEP/<sim>/plots/<sim>_<sitename>_plot*.png     plots (plot_biomeEP_cell()), only with SAVE_RAW=1
@@ -16,6 +17,7 @@
 #   SITES        run only these cells (comma-separated sitenames), e.g. to test. Their outputs go to
 #                data/outputs_biomeEP/<sim>/test/, so they never replace a complete band (step 03 ignores them)
 #   OVERWRITE=1  also rerun bands that are up to date
+#   PIN_WORKERS=0  run the cells with parallel::mclapply() instead (workers not pinned to CPUs), e.g. to compare
 #
 # Interactively (without arguments, e.g. in RStudio) it runs the test case: D1, only the Bern cell, with raw
 # output and plots in data/outputs_biomeEP/D1/test/. Redo the plots without rerunning: see ?plot_biomeEP_cell
@@ -27,6 +29,7 @@ library(tidyverse)
 library(rsofun)
 source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the output postprocessing function
 source(here::here("R/plot_BiomeEP_output.R"))                # plot_biomeEP_cell()
+source(here::here("R/lapply_pinned.R"))                      # lapply_pinned(): parallel, workers pinned to CPUs
 
 # Settings ----
 args_cli <- commandArgs(trailingOnly = TRUE)   # <sim> <lon_min> <lon_max>; none: test case
@@ -40,7 +43,8 @@ settings <- list(
   sites     = split_sites(Sys.getenv("SITES", if (test_case) "grid_LON_+007.750_LAT_+046.750" else "")),
   save_raw  = Sys.getenv("SAVE_RAW", if (test_case) "1" else "0") == "1",
   overwrite = Sys.getenv("OVERWRITE", "0") == "1",
-  ncores    = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1)
+  ncores    = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1),
+  pin_workers = Sys.getenv("PIN_WORKERS", "1") == "1"
 )
 settings$plot_sites  <- split_sites(Sys.getenv("PLOT_SITES", paste(settings$sites, collapse = ",")))
 settings$dir_drivers <- here::here("data", "drivers_biomeEP", settings$sim)
@@ -60,8 +64,9 @@ if (length(files_drivers) == 0) {
 }
 lon_of_file   <-as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
 files_drivers <- files_drivers[lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]]
-message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s, outputs to %s",
+message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
+                if (settings$pin_workers) "" else " (workers not pinned)",
                 if (length(settings$sites) > 0) paste0(", only cells ", paste(settings$sites, collapse = " ")) else "",
                 settings$dir_out))
 
@@ -93,8 +98,17 @@ for (file_drivers in files_drivers) {
     if (nrow(drivers_band) == 0) next
   }
 
-  res_cells <- parallel::mclapply(seq_len(nrow(drivers_band)), \(i) run_cell(drivers_band[i, ]),
-                                  mc.cores = settings$ncores, mc.preschedule = FALSE)
+  t_read <- Sys.time()
+
+  # one forked worker per cell, at most ncores at a time, each pinned to its own CPU of the job
+  # (with mclapply(), the kernel could crowd all workers onto a few CPUs, see R/lapply_pinned.R)
+  res_cells <- if (settings$pin_workers) {
+    lapply_pinned(seq_len(nrow(drivers_band)), \(i) run_cell(drivers_band[i, ]), ncores = settings$ncores)
+  } else {
+    parallel::mclapply(seq_len(nrow(drivers_band)), \(i) run_cell(drivers_band[i, ]),
+                       mc.cores = settings$ncores, mc.preschedule = FALSE)
+  }
+  t_cells <- Sys.time()
   failed <- purrr::map_lgl(res_cells, \(x) is.null(x) || inherits(x, "try-error"))
   if (any(failed)) {
     first_failed <- res_cells[[which(failed)[1]]]
@@ -130,8 +144,11 @@ for (file_drivers in files_drivers) {
   }
 
   sites_run <- c(sites_run, drivers_band$sitename)
-  message(sprintf("%s: %i cells in %.1f min", basename(file_out), nrow(drivers_band),
-                  as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
+  secs <- \(t0, t1) as.numeric(difftime(t1, t0, units = "secs"))
+  message(sprintf("%s: %i cells in %.1f min (read %.0f s, cells %.1f min = %.1f cells/min, postprocess+write %.0f s)",
+                  basename(file_out), nrow(drivers_band), secs(t_start, Sys.time()) / 60, secs(t_start, t_read),
+                  secs(t_read, t_cells) / 60, nrow(drivers_band) / (secs(t_read, t_cells) / 60), secs(t_cells, Sys.time())))
+  rm(drivers_band, res_biomee, out_DBEN)   # free this band's memory before the next band is read
   invisible(gc())
 }
 

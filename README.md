@@ -147,6 +147,11 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    (`R/plot_BiomeEP_output.R`); `SITES` runs only some cells (outputs in `data/outputs_biomeEP/<sim>/test/`);
    `OVERWRITE=1` reruns bands that are up to date. Run interactively (without arguments), the script runs the
    test case: the Bern cell of D1, with raw output and plots.
+   The cells run in forked workers, one per cell, each pinned to its own CPU of the job
+   ([`R/lapply_pinned.R`](R/lapply_pinned.R)): with `parallel::mclapply()` the kernel crowded all 16 workers of a
+   task onto 2 of its 16 CPUs on a shared node (CPUs spread over 5 NUMA nodes, 2026-12-07, chunk 100–110° E:
+   bands 3–8 times slower). `PIN_WORKERS=0` uses `mclapply()` again. The log gives per band the time to read
+   the drivers, to run the cells (cells/min) and to postprocess and write.
 
 [`analysis/main.sh`](analysis/main.sh) submits steps 01, 02 and 03 as a chain of SLURM jobs
 (`bash analysis/main.sh D1`, from the login node): task i of step 02 starts when task i of step 01 has
