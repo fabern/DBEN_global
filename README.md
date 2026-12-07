@@ -13,12 +13,15 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 # 3. map2tidy of NetCDF and creation of BiomeEP driver files (per longitude)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
-# 4. run simulation (D1, D2, ...)
-cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D1
-cd ~/GitHub/geco-bern/DBEN_global; sbatch TODO.sh D2
+# 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D2
 
 # 5. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
+
+# 3.-5. all at once, as a chain of SLURM jobs with a timing report (analysis/logs/timing-main_<date>.txt)
+cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3
 ```
 
 ## Next steps:
@@ -47,6 +50,15 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
 - [ ] gather created outputs for all gridpoints for `D1` to `D3` with `analysis/03_gather_outputs.R` or `src/03_gather_outputs.sh`
 - [ ] hand-in to LUBox
 
+Potentially:
+- [ ] Update BiomeEP to output ann_max LAI for each cohort in addition to year-end value.
+   - [ ] e.g. something like res_biomee |>
+      dplyr::transmute(sitename, leafC_max = purrr::map(output_daily_tile, \(daily) { daily |>
+          dplyr::group_by(year) |>
+          dplyr::summarise(leafC_max = max(leafC), .groups = "drop") })) |> tidyr::unnest(leafC_max)
+- [ ] Update rsofun: rename Nfixrate0 => NfixRate0 ??
+- [ ] Update rsofun: allow for more NCohortOutputs (also document if it is relevant in memory use)
+- [ ] check why all trees die at 18.75 deg N (hot desert: 28.6 °C mean, 87 mm of rain a year), even though we do not have a soil water limitation. This appears linked to the hight kc_jmax of 0.58 instead of previous default of 0.41.
 
 ## Derive daily BiomeEP forcing from GCB2026 CRUJRA
 
@@ -126,8 +138,18 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    not used by BiomeE, which takes the air pressure from `patm`). Optionally
    restrict to the benchmark cells (`cells = cells_benchmark`). The parameters are stored in every
    driver file: rebuild after changing them.
-4. **Stage C: run per band** (`analysis/02_run_simulations.R`, `src/run_D1.sh`): SLURM array over the
-   band files → `rsofun::runread_biomee_f()` → one output RDS per band, gathered in step `03`.
+4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
+   SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
+   in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
+   `data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds`, gathered in step `03`.
+   ~37 s per cell (1901 spin-up years + 125 years), ~71,000 land cells, i.e. ~730 CPU hours per simulation.
+   `SAVE_RAW=1` also keeps the raw rsofun output (~5 MB per cell); `OVERWRITE=1` reruns bands that are up to date.
+
+[`analysis/main.sh`](analysis/main.sh) submits steps 01, 02 and 03 as a chain of SLURM jobs
+(`bash analysis/main.sh D1`, from the login node): task i of step 02 starts when task i of step 01 has
+succeeded, step 03 when all of step 02 has. A last job writes the timing of each step (wall time, summed
+task time, CPU hours, from `sacct`) to `analysis/logs/timing-main_<date>.txt`;
+`bash analysis/main.sh report analysis/logs/main_<date>.jobs` shows it at any time.
 
 Checks: monthly totals of `rain` vs. the 6-hourly `pre`; ranges against `rsofun:::build_forcing()`
 limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr` CRU forcing at the example sites.

@@ -1,6 +1,16 @@
 # This script runs the BiomeEP for the prepared input drivers
 # for each gridcell
 # Output of this script is similar to `error <- grsofun_run(par, settings)` but using GCB2026 data
+#
+# Batch mode (analysis/02_run_simulations.sh, one SLURM array task per longitude chunk, see analysis/main.sh):
+#   Rscript analysis/02_run_simulations.R <sim> <lon_min> <lon_max>
+# runs all driver bands data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds with band centre in
+# [lon_min, lon_max] (the cells of a band in parallel, on SLURM_CPUS_PER_TASK cores) and writes per band
+#   data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds  (D-BEN outputs, merged to netCDF in step 03)
+#   data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds      (raw rsofun output, only with SAVE_RAW=1)
+# Bands whose D-BEN output is newer than their drivers are skipped (OVERWRITE=1 reruns them), so failed
+# array tasks can simply be resubmitted.
+# Without arguments (interactively) it runs and plots the test case further below.
 
 
 # NOTE: if on RStudio Server on UBELIX renv does not load the correct environment, manually run: renv::load()
@@ -8,7 +18,77 @@ library(tidyverse)
 library(rsofun)
 source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R")) # This is the output postprocessing function
 
-# Run BiomeE ----
+args_cli <- commandArgs(trailingOnly = TRUE)   # optional: <sim> <lon_min> <lon_max>
+stopifnot(length(args_cli) %in% c(0, 3))
+
+# Batch mode: run all bands of a longitude range ----
+if (length(args_cli) == 3) {
+  settings <- list(
+    sim         = args_cli[1],
+    lon_range   = as.numeric(args_cli[2:3]),
+    dir_drivers = here::here("data", "drivers_biomeEP", args_cli[1]),
+    dir_out     = here::here("data", "outputs_biomeEP", args_cli[1]),
+    overwrite   = Sys.getenv("OVERWRITE", "0") == "1",
+    save_raw    = Sys.getenv("SAVE_RAW", "0") == "1",  # raw output is ~5 MB per cell (~300 GB globally)
+    ncores      = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1)
+  )
+  dir.create(settings$dir_out, recursive = TRUE, showWarnings = FALSE)
+
+  files_drivers <- list.files(settings$dir_drivers, full.names = TRUE,
+                              pattern = paste0("^drivers_biomeEP_", settings$sim, "_LON_.*\\.rds$"))
+  lon_of_file   <- as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
+  files_drivers <- files_drivers[lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]]
+  message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores",
+                  settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores))
+
+  # one gridcell; unless the raw output is stored, keep of the daily output only what the
+  # postprocessing uses (annual maximum of leafC), so that a band of ~300 cells fits in memory
+  run_cell <- function(drivers_cell) {
+    res <- runread_biomee_f(drivers = drivers_cell, makecheck = TRUE) |>
+      unnest_wider(data, simplify = FALSE)
+    if (!settings$save_raw && "output_daily_tile" %in% names(res)) {
+      res$output_daily_tile <- purrr::map(res$output_daily_tile, \(daily) daily[, c("year", "leafC")])
+    }
+    res
+  }
+
+  for (file_drivers in files_drivers) {
+    file_out <- file.path(settings$dir_out, sub("^drivers_", "DBEN-output_", basename(file_drivers)))
+    file_raw <- file.path(settings$dir_out, sub("^drivers_", "results_",     basename(file_drivers)))
+    if (!settings$overwrite && file.exists(file_out) && file.mtime(file_out) > file.mtime(file_drivers)) {
+      message("skipped (up to date): ", basename(file_out))
+      next
+    }
+    t_start <- Sys.time()
+    drivers_band <- readRDS(file_drivers)
+
+    res_cells <- parallel::mclapply(seq_len(nrow(drivers_band)), \(i) run_cell(drivers_band[i, ]),
+                                    mc.cores = settings$ncores, mc.preschedule = FALSE)
+    failed <- purrr::map_lgl(res_cells, \(x) is.null(x) || inherits(x, "try-error"))
+    if (any(failed)) {
+      first_failed <- res_cells[[which(failed)[1]]]
+      stop(sprintf("%s: %i of %i cells failed, e.g. %s: %s", basename(file_drivers), sum(failed), length(failed),
+                   drivers_band$sitename[which(failed)[1]],
+                   if (is.null(first_failed)) "no result (worker killed, out of memory?)" else as.character(first_failed)))
+    }
+    res_biomee <- dplyr::bind_rows(res_cells)
+    rm(res_cells)
+
+    # write to a temporary file first, so that an interrupted task leaves no truncated output
+    if (settings$save_raw) {
+      saveRDS(res_biomee, paste0(file_raw, ".tmp")); file.rename(paste0(file_raw, ".tmp"), file_raw)
+    }
+    out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_biomee, drivers_band)
+    saveRDS(out_DBEN, paste0(file_out, ".tmp")); file.rename(paste0(file_out, ".tmp"), file_out)
+
+    message(sprintf("%s: %i cells in %.1f min", basename(file_out), nrow(drivers_band),
+                    as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
+    rm(drivers_band, res_biomee, out_DBEN); invisible(gc())
+  }
+  quit(save = "no", status = 0)
+}
+
+# Interactive test case: run BiomeE ----
 drivers_path <- file.path("data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_+007.750.rds")
 out_path     <- file.path("data/outputs_biomeEP/D1/")
 raw_output_RDS   <- file.path(out_path, gsub("drivers","results",basename(drivers_path)))
