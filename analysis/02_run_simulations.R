@@ -53,7 +53,12 @@ dir.create(settings$dir_out, recursive = TRUE, showWarnings = FALSE)
 
 files_drivers <- list.files(settings$dir_drivers, full.names = TRUE,
                             pattern = paste0("^drivers_biomeEP_", settings$sim, "_LON_.*\\.rds$"))
-lon_of_file   <- as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
+# no drivers at all for this simulation (in contrast to a chunk without land): fail here, not only in step 03
+if (length(files_drivers) == 0) {
+  stop("no driver files drivers_biomeEP_", settings$sim, "_LON_*.rds in ", settings$dir_drivers,
+       ": run step 01 first (analysis/01_prepare_drivers.sh, or bash analysis/main.sh ", settings$sim, ")")
+}
+lon_of_file   <-as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
 files_drivers <- files_drivers[lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]]
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
