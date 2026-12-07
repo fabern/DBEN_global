@@ -3,7 +3,7 @@
 # Structure follows grsofun (https://github.com/geco-bern/grsofun), organised by longitude band:
 #   Stage A (Task 0.1): tidy_crujra_daily()          ~ grsofun::grsofun_tidy()
 #   Stage B (Task 0.3): build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
-#   output: <dir_out_drivers>/<sim>/drivers_biomee_<sim>_LON_+007.250.rds, one row per land gridcell,
+#   output: <dir_out_drivers>/<sim>/drivers_biomeEP_<sim>_LON_+007.250.rds, one row per land gridcell,
 #           for each DBEN simulation <sim> in settings$simulations (D1, D2, D3; see below)
 # Functions are in R/prepare_BiomeEP_drivers.R; inputs come from data-raw/proc_crujra_daily.sh
 # Run on UBELIX as SLURM array over longitude chunks: sbatch analysis/01_prepare_drivers.sh
@@ -139,7 +139,7 @@ settings <- list(
   dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN"),        # crujra_daily.<year>.nc
   dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
   file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
-  dir_out_drivers      = here::here("data", "drivers_biomee"),       # <sim>/drivers_biomee_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
+  dir_out_drivers      = here::here("data", "drivers_biomeEP"),     # <sim>/drivers_biomeEP_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
   simulations          = c("D1"),    # DBEN simulations to build drivers for. TODO: extend to c("D1", "D2", "D3")
   grid = list(lon_start = -179.75, dlon = 0.5, len_ilon = 720,
               lat_start = -89.75,  dlat = 0.5, len_ilat = 360),
@@ -355,7 +355,7 @@ initsoil      <- tibble(                                       # From documentat
 
 ## Task 0.3: Stage B: build rsofun drivers per simulation and longitude band ----
 # Per simulation one RDS per band (get_filnam_drivers():
-# <dir_out_drivers>/D1/drivers_biomee_D1_LON_+007.250.rds), one row per land gridcell, in the
+# <dir_out_drivers>/D1/drivers_biomeEP_D1_LON_+007.250.rds), one row per land gridcell, in the
 # format of rsofun::biomee_p_model_drivers:
 #   sitename (grid_LON_+007.250_LAT_+046.750), site_info (lon, lat, elv), params_siml,
 #   params_tile, params_species, init_cohort, init_soil,

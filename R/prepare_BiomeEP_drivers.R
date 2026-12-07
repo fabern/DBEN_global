@@ -7,7 +7,7 @@
 #   Stage B  build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
 #            -> per DBEN simulation (D1, D2, D3) one RDS per longitude band with one row per
 #               land gridcell, in the format of rsofun::biomee_p_model_drivers:
-#            <dir_out_drivers>/D1/drivers_biomee_D1_LON_+007.250.rds   (see get_filnam_drivers())
+#            <dir_out_drivers>/D1/drivers_biomeEP_D1_LON_+007.250.rds   (see get_filnam_drivers())
 #   Stage C  (analysis/02_run_simulations.R) runs rsofun::runread_biomee_f() per band file.
 # Stage A is shared by all simulations; Stage B is run once per simulation.
 # See README.md, section "Plan: daily BiomeEP forcing from GCB2026 CRUJRA".
@@ -52,9 +52,9 @@ get_LON_strings <- function(settings){
 #' @param settings list with dir_out_drivers
 #' @param sim DBEN simulation id, e.g. "D1"
 #' @param LON_string band suffix as produced by map2tidy, e.g. "_LON_+007.250"
-#' @return e.g. "<dir_out_drivers>/D1/drivers_biomee_D1_LON_+007.250.rds"
+#' @return e.g. "<dir_out_drivers>/D1/drivers_biomeEP_D1_LON_+007.250.rds"
 get_filnam_drivers <- function(settings, sim, LON_string){
-  file.path(settings$dir_out_drivers, sim, paste0("drivers_biomee_", sim, LON_string, ".rds"))
+  file.path(settings$dir_out_drivers, sim, paste0("drivers_biomeEP_", sim, LON_string, ".rds"))
 }
 
 
