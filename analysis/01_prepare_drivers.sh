@@ -1,7 +1,7 @@
 #!/usr/bin/bash -l
 #SBATCH --job-name=DBEN_01_prepare_drivers
-#SBATCH --array=1-36%12         # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg);
-                               # %12: at most 12 tasks at once (more time out starting map2tidy's R workers)
+#SBATCH --array=1-36%10         # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg);
+                               # %10: at most 10 tasks at once (and at most 12: more time out starting map2tidy's R workers)
 #SBATCH --time=0-12:00:00
 #SBATCH --account=invest
 #SBATCH --qos=job_icpu-stocker
@@ -15,7 +15,7 @@
 # Runs analysis/01_prepare_drivers.R (Stage A tidy climate + Stage B drivers for every simulation
 # in settings$simulations) for one longitude chunk per SLURM array task. The globe is split into
 # N_CHUNKS chunks (default 36, i.e. 10 deg); array task i processes chunk i, so single tasks can be
-# resubmitted with --array=<i>. For 5 deg chunks: sbatch --array=1-72 --export=ALL,N_CHUNKS=72 ...
+# resubmitted with --array=<i>. For 5 deg chunks: sbatch --array=1-72%10 --export=ALL,N_CHUNKS=72 ...
 # Bands (and driver files) that already exist are skipped, unless settings$overwrite in the R script,
 # so failed array tasks can simply be resubmitted.
 #

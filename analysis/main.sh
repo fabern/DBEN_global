@@ -116,7 +116,7 @@ submit() {
 
 id01=""
 if has_step 01; then
-  id01=$(submit 01_prepare_drivers --array=1-"${N_CHUNKS}"%12 --export=ALL,N_CHUNKS="${N_CHUNKS}" \
+  id01=$(submit 01_prepare_drivers --array=1-"${N_CHUNKS}"%10 --export=ALL,N_CHUNKS="${N_CHUNKS}" \
     analysis/01_prepare_drivers.sh)
 fi
 
@@ -124,7 +124,7 @@ for sim in "${sims[@]}"; do
   id02=""
   if has_step 02; then
     dep=(); [[ -n $id01 ]] && dep=(--dependency=aftercorr:"${id01}")
-    id02=$(submit "02_run_simulations_${sim}" "${dep[@]}" --array=1-"${N_CHUNKS}" \
+    id02=$(submit "02_run_simulations_${sim}" "${dep[@]}" --array=1-"${N_CHUNKS}"%10 \
       --export=ALL,N_CHUNKS="${N_CHUNKS}" analysis/02_run_simulations.sh "$sim")
   fi
   if has_step 03; then

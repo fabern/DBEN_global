@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=proc_crujra_daily
-#SBATCH --array=1901-2025
+#SBATCH --array=1901-2025%10   # %10: at most 10 tasks at once
 #SBATCH --time=01:00:00
 #SBATCH --account=invest
 #SBATCH --qos=job_icpu-stocker

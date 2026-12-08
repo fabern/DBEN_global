@@ -1,6 +1,6 @@
 #!/usr/bin/bash -l
 #SBATCH --job-name=DBEN_02_run_simulations
-#SBATCH --array=1-36           # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg)
+#SBATCH --array=1-36%10        # longitude chunks: task i of N_CHUNKS (default 36, i.e. 10 deg = 20 bands of 0.5 deg)
 #SBATCH --time=0-12:00:00      # per cell (1901 spin-up years): D1 ~37 s, D1D3 ~45 s, D2 ~100 s with forest (cells
                                # without forest are fast). D1 2026-12-07: tasks took up to ~2.5 h on 16 cores
 #SBATCH --account=invest
