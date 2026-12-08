@@ -21,8 +21,12 @@
 #   data/outputs_biomeEP/<out>/plots/<out>_<sitename>_plot*.png     plots (plot_biomeEP_cell()), only with SAVE_RAW=1
 #   data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds      raw rsofun output, only with SAVE_RAW=1
 #                                                                   (D1D3, D2: per LU, as runread_biomee_f() returns it)
-# Bands whose D-BEN outputs are newer than their inputs (drivers; D2: also LUH2, CO2) are skipped, so failed
-# array tasks can simply be resubmitted.
+# The parameters come from R/params_biomeEP.R (the driver files hold only forcing and location; parameters that
+# older driver files still hold are replaced). Each D-BEN output file records them, with the rsofun and git
+# commits (attribute "provenance", biomee_provenance()).
+# Bands whose D-BEN outputs are newer than their inputs (drivers, R/params_biomeEP.R; D2: also LUH2, CO2) are skipped,
+# so failed array tasks can simply be resubmitted. The rsofun version is not such an input: after changing it,
+# rerun with OVERWRITE=1.
 #
 # Environment variables:
 #   SAVE_RAW=1   also store the raw rsofun output (~5 MB per cell, ~350 GB globally) and plot the cells in PLOT_SITES
@@ -47,6 +51,7 @@ source(here::here("R/prepare_BiomeEP_drivers_LULUC.R"))      # drivers of D1D3 a
 source(here::here("R/postprocess_output_LULUC.R"))           # D-BEN forest of a run with several LUs
 source(here::here("R/plot_BiomeEP_output.R"))                # plot_biomeEP_cell()
 source(here::here("R/lapply_pinned.R"))                      # lapply_pinned(): parallel, workers pinned to CPUs
+source(here::here("R/params_biomeEP.R"))                      # set_params_biomee(): all parameters
 
 # Settings ----
 args_cli <- commandArgs(trailingOnly = TRUE)   # <sim> <lon_min> <lon_max>; none: test case
@@ -121,6 +126,8 @@ if (!all(file.exists(inputs_extra))) {
   stop("missing LUH2 or CO2 input, run data-raw/proc_luh2_DBEN.sh: ", paste(inputs_extra[!file.exists(inputs_extra)], collapse = " "))
 }
 if (settings$sim_type == "D2") df_co2 <- utils::read.table(settings$file_co2, col.names = c("year", "co2"))
+inputs_extra <- c(here::here("R/params_biomeEP.R"), inputs_extra)
+provenance   <- biomee_provenance()   # parameters, rsofun and git commits: stored with every output file
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
                 if (settings$pin_workers) "" else " (workers not pinned)",
@@ -187,6 +194,7 @@ for (b in seq_along(files_drivers)) {
     drivers_band <- filter(drivers_band, sitename %in% settings$sites)
     if (nrow(drivers_band) == 0) next
   }
+  drivers_band <- set_params_biomee(drivers_band)   # parameters of R/params_biomeEP.R
   drivers_band <- drivers_for_sim(drivers_band, lon = lon_of_file[b])
   if (nrow(drivers_band) == 0) next      # D2: no cell with LUH2 data
   t_read <- Sys.time()
@@ -223,6 +231,7 @@ for (b in seq_along(files_drivers)) {
     out_DBEN <- postprocess_output_for_AI4PEX_DBEN(res_forest, drivers_band)
     if (settings$luluc) out_DBEN <- set_comments_luluc(out_DBEN, settings$forests[[k]], settings$year_clearcut,
                                                        settings$year_start)
+    attr(out_DBEN, "provenance") <- provenance
     saveRDS(out_DBEN, paste0(files_out[k], ".tmp")); file.rename(paste0(files_out[k], ".tmp"), files_out[k])
 
     # Plot selected cells (needs the full daily output, i.e. SAVE_RAW=1)

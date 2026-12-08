@@ -24,7 +24,7 @@ pft_palette <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17
 #' @examples
 #' res_biomee <- readRDS("data/outputs_biomeEP/D1/test/results_biomeEP_D1_LON_+007.750.rds")
 #' out_DBEN   <- readRDS("data/outputs_biomeEP/D1/test/DBEN-output_biomeEP_D1_LON_+007.750.rds")
-#' drivers    <- readRDS("data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_+007.750.rds")
+#' drivers    <- set_params_biomee(readRDS("data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_+007.750.rds")) # R/params_biomeEP.R
 #' plot_biomeEP_cell(res_biomee[1, ], drivers[match(res_biomee$sitename[1], drivers$sitename), ], out_DBEN,
 #'                   dir_plots = "data/outputs_biomeEP/D1/test/plots")
 plot_biomeEP_cell <- function(res_cell, drivers_cell, out_DBEN, dir_plots, prefix = "", label = ""){

@@ -59,18 +59,16 @@ get_filnam_drivers <- function(settings, sim, LON_string){
 
 
 #' Stage B: build the rsofun BiomeEP drivers of one simulation for all land cells of one
-#' longitude band
+#' longitude band: sitename, site_info and forcing (the parameters are added in step 02, R/params_biomeEP.R)
 #'
 #' @param LON_string band suffix as produced by map2tidy, e.g. "_LON_+007.250"
 #' @param sim DBEN simulation id ("D1", "D2", "D3"), used in the output path
 #' @param settings list with dir_out_tidy_climate, file_in_co2,
 #'                 dir_out_drivers, overwrite
-#' @param drivers_sim named list of the tibbles of this simulation, shared by all cells:
-#'                 params_siml, params_tile, params_species, init_cohort, init_soil
 #' @param cells optional tibble(lon, lat) restricting the band to these gridcells
 #'              (e.g. the benchmark cells); NULL keeps all land cells
 #' @return path of the written drivers file (NA if the band has no land cells)
-build_drivers_biomee_byLON <- function(LON_string, sim, settings, drivers_sim, cells = NULL){
+build_drivers_biomee_byLON <- function(LON_string, sim, settings, cells = NULL){
 
   filnam_out <- get_filnam_drivers(settings, sim, LON_string)
   if (!settings$overwrite && file.exists(filnam_out)) return(filnam_out)
@@ -91,9 +89,6 @@ build_drivers_biomee_byLON <- function(LON_string, sim, settings, drivers_sim, c
   # annual global CO2 (ppm), joined by year
   df_co2 <- utils::read.table(settings$file_in_co2, col.names = c("year", "co2"))
   #TODO: are we cropping CO2 at year 1900 or are we using older CO2?
-  
-  # TODO: D2: add the LUH2 land-use forcing per gridcell (and D3: clearcut in 1950) here,
-  #       depending on `sim` and on extra elements of drivers_sim.
 
   df |>
     dplyr::mutate(
@@ -106,15 +101,7 @@ build_drivers_biomee_byLON <- function(LON_string, sim, settings, drivers_sim, c
         dplyr::transmute(date, hod = 11.5, temp, tmax, rain, vpd, ppfd, patm, wind, co2)),
       site_info = purrr::pmap(list(lon, lat, elv), \(lon, lat, elv) dplyr::tibble(lon, lat, elv))
     ) |>
-    dplyr::mutate(
-      params_siml    = list(dplyr::as_tibble(drivers_sim$params_siml)),
-      params_tile    = list(dplyr::as_tibble(drivers_sim$params_tile)),
-      params_species = list(dplyr::as_tibble(drivers_sim$params_species)),
-      init_cohort    = list(dplyr::as_tibble(drivers_sim$init_cohort)),
-      init_soil      = list(dplyr::as_tibble(drivers_sim$init_soil))
-    ) |>
-    dplyr::select(sitename, site_info, params_siml, params_tile, params_species,
-                  init_cohort, init_soil, forcing) |>
+    dplyr::select(sitename, site_info, forcing) |>
     readr::write_rds(filnam_out, compress = "xz")
 
   filnam_out

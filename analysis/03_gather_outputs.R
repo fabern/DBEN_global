@@ -41,6 +41,11 @@ message(sprintf("%s: %i band files in %s", settings$sim, length(files), settings
 
 # variables, their dimensions and attributes, from the first band file
 template <- readRDS(files[1])
+# parameters and rsofun commit of the run (step 02, biomee_provenance()): all bands must have the same
+# (checked below); NULL for outputs of older versions of step 02
+provenance <- attr(template, "provenance")
+same_run   <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$rsofun, provenance$rsofun)
+commits    <- character(0)   # git commits of this project that the bands ran with
 vars_template <- c(template$POOLS, template$FLUXES)
 var_info <- tibble::tibble(
   name      = names(vars_template),
@@ -142,7 +147,8 @@ create_DBEN_nc <- function(file, info){
   put_att("NC_GLOBAL", "institution", settings$institution)
   put_att("NC_GLOBAL", "source", paste0(
     settings$model_name, " (BiomeE with P-model photosynthesis) in rsofun (https://github.com/geco-bern/rsofun), commit ",
-    utils::packageDescription("rsofun")$RemoteSha %||% utils::packageDescription("rsofun")$Version))
+    provenance$rsofun %||% paste(utils::packageDescription("rsofun")$RemoteSha %||% utils::packageDescription("rsofun")$Version,
+                                 "(installed at gathering; the run did not record it)")))
   put_att("NC_GLOBAL", "history", paste(format(Sys.time(), "Created %Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
                                         "with analysis/03_gather_outputs.R"))
   put_att("NC_GLOBAL", "comment", paste0(
@@ -167,6 +173,11 @@ lon_written <- logical(length(grid_lon))
 n_cells     <- 0L
 for (file in files) {
   out  <- readRDS(file)
+  if (!same_run(attr(out, "provenance"))) {
+    stop("band ran with other parameters (R/params_biomeEP.R) or another rsofun than ", basename(files[1]), ": ",
+         basename(file), ". Rerun step 02 for the bands of the older run (OVERWRITE=1)")
+  }
+  commits <- union(commits, attr(out, "provenance")$git %||% NA_character_)
   vars <- c(out$POOLS, out$FLUXES)
   if (!setequal(names(vars), var_info$name)) stop("other variables than in ", basename(files[1]), ": ", basename(file))
 
@@ -201,6 +212,10 @@ for (file in files) {
   message(sprintf("  %s: %i cells", basename(file), nrow(dplyr::distinct(vars[[1]], lon, lat))))
 }
 
+# commits of this project that the bands ran with (parameters: R/params_biomeEP.R; "-dirty": with uncommitted
+# changes, the parameters are recorded in the band files of step 02)
+purrr::walk(ncs, \(nc) RNetCDF::att.put.nc(nc, "NC_GLOBAL", "git_commit_DBEN_global", "NC_CHAR",
+                                           paste(ifelse(is.na(commits), "unknown", commits), collapse = " ")))
 purrr::walk(ncs, RNetCDF::close.nc)
 message(sprintf("Wrote %i netCDF files to %s: %i cells in %i of %i longitude bands",
                 length(files_out), settings$dir_out, n_cells, sum(lon_written), length(grid_lon)))

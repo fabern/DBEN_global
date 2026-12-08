@@ -137,13 +137,17 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    whole-globe chunks and so not speed up per-gridcell reads.
 3. **Stage B: rsofun drivers per band** (`build_drivers_biomeEP_byLON()`, ~ first half of
    `grsofun_run_byLON()`; Task 0.3): per DBEN simulation `<sim>` (`D1`, `D2`, `D3`; `settings$simulations`)
-   `data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell, in the
-   format of `rsofun::biomee_p_model_drivers`: `sitename` (`grid_LON_+007.250_LAT_+046.750`),
-   `site_info` (lon, lat, elv), `params_*`, `init_*`, and `forcing` (date, hod, temp, tmax, rain, vpd,
-   ppfd, patm, wind, co2). `co2` is joined by year; `elv` is `NA` (required by rsofun, but
+   `data/drivers_biomeEP/<sim>/drivers_biomeEP_<sim>_LON_*.rds` (gitignored; `get_filnam_drivers()`) with one row per land gridcell and
+   the columns of `rsofun::biomee_p_model_drivers` that depend on the gridcell: `sitename`
+   (`grid_LON_+007.250_LAT_+046.750`), `site_info` (lon, lat, elv) and `forcing` (date, hod, temp, tmax, rain,
+   vpd, ppfd, patm, wind, co2). `co2` is joined by year; `elv` is `NA` (required by rsofun, but
    not used by BiomeE, which takes the air pressure from `patm`). Optionally
-   restrict to the benchmark cells (`cells = cells_benchmark`). The parameters are stored in every
-   driver file: rebuild after changing them.
+   restrict to the benchmark cells (`cells = cells_benchmark`). Rebuild only after changing the forcing.
+   **Parameters**: `params_siml`, `params_tile`, `params_species` (the PFTs), `init_cohort` and `init_soil` are
+   defined in [`R/params_biomeEP.R`](R/params_biomeEP.R) and not stored in the driver files: step 02 adds them
+   (`set_params_biomee()`), reruns the bands whose outputs are older than this file, and stores them with each
+   output file (attribute `provenance`, with the rsofun and git commits). Step 03 refuses to gather bands that ran
+   with different parameters or rsofun, and writes the commits into the netCDF attributes.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
@@ -151,8 +155,9 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    ~37 s per cell (1901 spin-up years + 125 years), ~71,000 land cells, i.e. ~730 CPU hours per simulation.
    `SAVE_RAW=1` also keeps the raw rsofun output (~5 MB per cell) and plots the cells in `PLOT_SITES`
    (`R/plot_BiomeEP_output.R`); `SITES` runs only some cells (outputs in `data/outputs_biomeEP/<sim>/test/`);
-   `OVERWRITE=1` reruns bands that are up to date. Run interactively (without arguments), the script runs the
-   test case: the Bern cell of D1, with raw output and plots.
+   `OVERWRITE=1` reruns bands that are up to date (needed after changing rsofun, which the up-to-date check
+   does not see). Run interactively (without arguments), the script runs the test case: D1 in the reference
+   cells (Bern and the cells of the D-BEN sites FIN, BIA, BCI), with raw output and plots.
    The cells run in forked workers, one per cell, each pinned to its own CPU of the job
    ([`R/lapply_pinned.R`](R/lapply_pinned.R)): with `parallel::mclapply()` the kernel crowded all 16 workers of a
    task onto 2 of its 16 CPUs on a shared node (CPUs spread over 5 NUMA nodes, 2026-12-07, chunk 100–110° E:
@@ -223,6 +228,7 @@ Caveats:
 
 ## Plan: run BiomeEP
 ```
+# driver files of step 01: sitename, site_info, forcing; the other columns from R/params_biomeEP.R (set_params_biomee())
 drivers_biomeEP$forcing # daily values for: date,hod,temp,rain,vpd,ppfd,patm,wind,co2
 drivers_biomeEP$site_info # lon, lat, elv
 drivers_biomeEP$params_siml # spinupyears,recycle,firstyeartrend,nyeartrend,steps_per_day,do_U_shaped_mortality,do_closedN_run,method_photosynth,method_mortality,do_daily_diagnostics
