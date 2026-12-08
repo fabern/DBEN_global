@@ -97,6 +97,9 @@ postprocess_output_for_AI4PEX_DBEN <- function(res_biomee, drivers_biomee, years
   site_years <- dplyr::distinct(tile, sitename, lon, lat, year)
   cohorts   <- tidy_biomee_cohorts(res_biomee, site_meta, years)
   check_biomee_cohorts_complete(cohorts, tile)
+  # Grasses (lifeform 0) count only for cveg, lai, gpp, npp (and nbp), as in D-BEN Phase 1 (geco-bern/DBEN,
+  # analysis/04_DBEN_variables.R): the size-class, wood, stem, crown and basal area outputs are for trees.
+  trees     <- dplyr::filter(cohorts, lifeform != 0)
   pfts      <- sort(unique(unlist(purrr::map(site_meta$species, "pft"))))
   # PFT names (params_species$species), stored as attribute "pft_names" of the variables by PFT
   pft_names <- tidyr::unnest(dplyr::select(site_meta, species), species) |>
@@ -110,29 +113,29 @@ postprocess_output_for_AI4PEX_DBEN <- function(res_biomee, drivers_biomee, years
 
   out <- list(
     "POOLS" = list(
-      "cwood_size"    = build_cwood_size(cohorts, site_years),
-      "nstem_size"    = build_nstem_size(cohorts, site_years),
+      "cwood_size"    = build_cwood_size(trees, site_years),
+      "nstem_size"    = build_nstem_size(trees, site_years),
       "forest_frac"   = build_forest_frac(tile),
-      "cwood"         = build_cwood(cohorts, site_years, pfts),
-      "cleaf"         = build_cleaf(cohorts, site_years, tile),
-      "cfroot"        = build_cfroot(cohorts, site_years),
-      "cother"        = build_cother(cohorts, site_years),
+      "cwood"         = build_cwood(trees, site_years, pfts),
+      "cleaf"         = build_cleaf(trees, site_years, tile),
+      "cfroot"        = build_cfroot(trees, site_years),
+      "cother"        = build_cother(trees, site_years),
       "cveg"          = build_cveg(cohorts, site_years, pfts),
       "lai"           = build_lai(cohorts, site_years, pfts),
-      "CA"            = build_CA(cohorts, site_years, pfts),
-      "BA"            = build_BA(cohorts, site_years, pfts),
-      "height"        = build_height(cohorts, site_years, pfts, method = height_method)
+      "CA"            = build_CA(trees, site_years, pfts),
+      "BA"            = build_BA(trees, site_years, pfts),
+      "height"        = build_height(trees, site_years, pfts, method = height_method)
       # "z0", "albedo": not simulated
     ),
     "FLUXES" = list(
-      "WBgrowth_size" = build_WBgrowth_size(cohorts, site_years),
-      "WBgrowth"      = build_WBgrowth(cohorts, site_years, pfts),
-      "cmort"         = build_cmort(cohorts, site_years),
-      "stemmort"      = build_stemmort(cohorts, site_years),
+      "WBgrowth_size" = build_WBgrowth_size(trees, site_years),
+      "WBgrowth"      = build_WBgrowth(trees, site_years, pfts),
+      "cmort"         = build_cmort(trees, site_years),
+      "stemmort"      = build_stemmort(trees, site_years),
       "gpp"           = build_gpp(cohorts, site_years, pfts),
       "npp"           = build_npp(cohorts, site_years, pfts),
       "nbp"           = build_nbp(tile),
-      "BAgrowth"      = build_BAgrowth(cohorts, site_years, pfts)
+      "BAgrowth"      = build_BAgrowth(trees, site_years, pfts)
       # "cturnleaf", "cturnfroots", "cturnother": not available, see TODO above
     )
   )
@@ -172,6 +175,7 @@ get_biomee_site_meta <- function(drivers_biomee){
       species        = purrr::map2(params_species, f_initialBSW, \(sp, f_initialBSW) tibble::tibble(
         pft          = seq_len(nrow(sp)),
         pft_name     = if ("species" %in% names(sp)) as.character(sp$species) else paste0("pft", pft),
+        lifeform     = sp$lifeform,                                   # 0: grass, 1: tree
         seedlingsize = sp$seedlingsize,
         maturalage   = sp$maturalage,
         CNseed0      = sp$CNseed0,
@@ -255,7 +259,8 @@ biomee_cohort_columns <- c(
   "froot", "fwood", "NPP", "GPP", "Rauto", "N_uptk", "N_fxed", "deathrate", "n_deadtrees", "c_deadtrees",
   "seedN", "leafN", "rootN", "sapwoodN", "heartwoodN")
 
-# Warn if output_annual_cohorts misses cohorts (more than NCohortMax = 50 cohorts in a year)
+# Warn if output_annual_cohorts misses cohorts (more than NCohortMax = 50 cohorts in a year). Returns, invisibly,
+# per site-year the missing fractions of stems and plant C and whether the year is incomplete
 check_biomee_cohorts_complete <- function(cohorts, tile, tol = 1e-4){
   chk <- cohorts |>
     dplyr::group_by(sitename, year) |>
@@ -263,8 +268,9 @@ check_biomee_cohorts_complete <- function(cohorts, tile, tol = 1e-4){
     dplyr::right_join(dplyr::select(tile, sitename, year, Density, plantC_tile = plantC),
                       by = c("sitename", "year")) |>
     dplyr::mutate(missing_stems = 1 - dplyr::coalesce(stems, 0) / Density,
-                  missing_C     = 1 - dplyr::coalesce(plantC, 0)  / plantC_tile)
-  bad <- dplyr::filter(chk, abs(missing_stems) > tol | abs(missing_C) > tol)
+                  missing_C     = 1 - dplyr::coalesce(plantC, 0)  / plantC_tile,
+                  incomplete    = abs(missing_stems) > tol | abs(missing_C) > tol)
+  bad <- dplyr::filter(chk, incomplete)
   if (nrow(bad) > 0) {
     warning(sprintf(paste0(
       "output_annual_cohorts misses cohorts (more than NCohortMax = 50 in rsofun) in %i of %i site-years: ",
@@ -362,7 +368,8 @@ build_cleaf <- function(cohorts, site_years, tile){       # 2 cleaf (approximati
   # the annual maximum of the daily tile leaf C over the size classes in proportion to the end-of-year leaf C
   # (or to the crown area if there are no leaves at the end of the year). Exact if the end-of-year leaf C is the
   # annual maximum (evergreen stands); with deciduous PFTs among evergreens the deciduous leaves are attributed
-  # to the size classes of the evergreen ones.
+  # to the size classes of the evergreen ones. The daily tile leaf C includes the leaves of grasses, which are
+  # thereby attributed to the trees (cohorts: trees only).
   cohorts |>
     dplyr::group_by(sitename, year, sizeclass) |>
     dplyr::summarise(leafC = sum(density / 1e4 * leafC), crownarea = sum(density / 1e4 * Acrown),
@@ -380,7 +387,8 @@ build_cleaf <- function(cohorts, site_years, tile){       # 2 cleaf (approximati
     DBEN_var("cleaf", "kg C m-2", "Carbon mass in leaves by size class (maximum during the year)",
              paste("Approximation: annual maximum of the daily leaf C of the stand, distributed over the size classes",
                    "in proportion to the end-of-year leaf C of the trees (BiomeEP reports leaf C per tree only at the",
-                   "end of the year). Exact for evergreen stands."))}
+                   "end of the year). Exact for evergreen stands without grasses (the daily leaf C of the stand",
+                   "includes the grass leaves)."))}
 
 build_cfroot <- function(cohorts, site_years){            # 2 cfroot
   sum_by_sizeclass(cohorts, density / 1e4 * rootC, site_years) |>

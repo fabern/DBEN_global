@@ -26,15 +26,17 @@
 #
 # Environment variables:
 #   SAVE_RAW=1   also store the raw rsofun output (~5 MB per cell, ~350 GB globally) and plot the cells in PLOT_SITES
-#   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES
-#   SITES        run only these cells (comma-separated sitenames), e.g. to test. Their outputs go to
-#                data/outputs_biomeEP/<out>/test/, so they never replace a complete band (step 03 ignores them)
+#   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES,
+#                without SITES the reference cells (sites_ref below: Bern and the D-BEN sites FIN, BIA, BCI)
+#   SITES        run only these cells (comma-separated sitenames), e.g. to test; only the bands that contain them
+#                are read. Their outputs go to data/outputs_biomeEP/<out>/test/, so they never replace a complete
+#                band (step 03 ignores them)
 #   OVERWRITE=1  also rerun bands that are up to date
 #   PIN_WORKERS=0  run the cells with parallel::mclapply() instead (workers not pinned to CPUs), e.g. to compare
 #
-# Interactively (without arguments, e.g. in RStudio) it runs the test case: D1, only the Bern cell, with raw
-# output and plots in data/outputs_biomeEP/D1/test/. Redo the plots without rerunning: see ?plot_biomeEP_cell
-# (example in R/plot_BiomeEP_output.R).
+# Interactively (without arguments, e.g. in RStudio) it runs the test case: D1, only the reference cells
+# (Bern, FIN, BIA, BCI), with raw output and plots in data/outputs_biomeEP/D1/test/. Redo the plots without
+# rerunning: see ?plot_biomeEP_cell (example in R/plot_BiomeEP_output.R).
 
 
 # NOTE: if on RStudio Server on UBELIX renv does not load the correct environment, manually run: renv::load()
@@ -51,11 +53,15 @@ args_cli <- commandArgs(trailingOnly = TRUE)   # <sim> <lon_min> <lon_max>; none
 stopifnot(length(args_cli) %in% c(0, 3))
 test_case <- length(args_cli) == 0
 split_sites <- function(x) if (x == "") character(0) else trimws(strsplit(x, ",")[[1]])
+# reference cells (test case, plots): Bern and the cells of the three D-BEN phase 1 sites, as in geco-bern/DBEN
+# (analysis/00_DBEN_forcing.R): FIN (boreal, Finland), BIA (temperate, Bialowieza), BCI (tropical, Barro Colorado)
+sites_ref <- c(Bern = "grid_LON_+007.750_LAT_+046.750", FIN = "grid_LON_+023.250_LAT_+062.250",
+               BIA  = "grid_LON_+023.750_LAT_+052.750", BCI = "grid_LON_-079.750_LAT_+009.250")
 
 settings <- list(
   sim       = if (test_case) "D1" else args_cli[1],
-  lon_range = if (test_case) c(7.7, 7.8) else as.numeric(args_cli[2:3]),         # test case: band of Bern
-  sites     = split_sites(Sys.getenv("SITES", if (test_case) "grid_LON_+007.750_LAT_+046.750" else "")),
+  lon_range = if (test_case) c(-180, 180) else as.numeric(args_cli[2:3]),  # test case: the bands of sites_ref
+  sites     = split_sites(Sys.getenv("SITES", if (test_case) paste(sites_ref, collapse = ",") else "")),
   save_raw  = Sys.getenv("SAVE_RAW", if (test_case) "1" else "0") == "1",
   overwrite = Sys.getenv("OVERWRITE", "0") == "1",
   ncores    = max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1),
@@ -81,7 +87,8 @@ if (settings$sim_type == "D2") stopifnot(settings$year_start >= 1700, settings$y
 # D-BEN simulations written by this run: their output name and their forest (see luluc_forest_output())
 settings$forests <- switch(settings$sim_type, D1 = c(D1 = "D1"), D1D3 = c(D1 = "D1", D3 = "D3"),
                            D2 = stats::setNames("D2", settings$sim))
-settings$plot_sites <- split_sites(Sys.getenv("PLOT_SITES", paste(settings$sites, collapse = ",")))
+settings$plot_sites <- split_sites(Sys.getenv("PLOT_SITES", paste(if (length(settings$sites) > 0) settings$sites else
+                                                                    sites_ref, collapse = ",")))
 settings$dirs_out   <- file.path(settings$dir_outputs, names(settings$forests))    # D-BEN outputs and plots
 settings$dir_raw    <- file.path(settings$dir_outputs, settings$sim)               # raw rsofun output
 if (length(settings$sites) > 0) {   # runs of selected cells: never replace complete bands, always rerun
@@ -102,6 +109,12 @@ if (length(files_drivers) == 0) {
 lon_of_file   <- as.numeric(sub(".*_LON_([-+0-9.]+)\\.rds$", "\\1", basename(files_drivers)))
 keep          <- lon_of_file >= settings$lon_range[1] & lon_of_file <= settings$lon_range[2]
 files_drivers <- files_drivers[keep]; lon_of_file <- lon_of_file[keep]
+# runs of selected cells: only the bands that contain them (sitename grid_LON_<lon>_LAT_<lat>; other names: all)
+lon_of_sites <- suppressWarnings(as.numeric(sub("^grid_LON_([-+0-9.]+)_LAT_.*$", "\\1", settings$sites)))
+if (length(settings$sites) > 0 && !anyNA(lon_of_sites)) {
+  keep          <- round(lon_of_file, 3) %in% round(lon_of_sites, 3)
+  files_drivers <- files_drivers[keep]; lon_of_file <- lon_of_file[keep]
+}
 # inputs besides the drivers (a band is rerun when one of them is newer than its outputs)
 inputs_extra <- if (settings$sim_type == "D2") c(settings$file_luh2_states, settings$file_luh2_trans, settings$file_co2) else character(0)
 if (!all(file.exists(inputs_extra))) {
@@ -218,11 +231,12 @@ for (b in seq_along(files_drivers)) {
         intersect(settings$plot_sites, res_forest$sitename)
       for (site in sites_plot) {
         plot_biomeEP_cell(
-          res_cell    = filter(res_forest, sitename == site),
-          out_DBEN    = out_DBEN,
-          spinupyears = drivers_band$params_siml[[match(site, drivers_band$sitename)]]$spinupyears,
-          dir_plots   = file.path(settings$dirs_out[k], "plots"),
-          prefix      = name)
+          res_cell     = filter(res_forest, sitename == site),
+          drivers_cell = drivers_band[match(site, drivers_band$sitename), ],
+          out_DBEN     = out_DBEN,
+          dir_plots    = file.path(settings$dirs_out[k], "plots"),
+          prefix       = name,
+          label        = if (site %in% sites_ref) names(sites_ref)[match(site, sites_ref)] else "")
       }
     }
   }
