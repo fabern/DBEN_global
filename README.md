@@ -64,8 +64,11 @@ Potentially:
 - [ ] Update rsofun: rename Nfixrate0 => NfixRate0 ??
 - [x] Update rsofun: allow for more NCohortOutputs (also document if it is relevant in memory use)
    - rsofun 350b548: `NCohortMax` 150 instead of 50 (test cells with 2 PFTs had up to 58 cohorts), with a
-     warning when cohorts are missing. Memory: only the output array that rsofun returns per cell grows
-     (D1 2 -> 6 MB, D2 16 -> 49 MB, temporarily in each worker); the stored outputs keep only the existing cohorts
+     warning when cohorts are missing; rsofun 8e1ac0b: 300 (17 test cells with 8 PFTs had up to 91 cohorts).
+     Measured per cell (Bern, daily output off): run time unchanged; only the output array that rsofun returns
+     grows, temporarily in each worker: peak memory during the run with 50 / 150 / 300 cohorts D1 21 / 24 / 44 MB,
+     D1D3 24 / 30 / 76 MB, D2 38 / 125 / 242 MB (before, with the daily output: D2 284 MB). The stored outputs
+     keep only the existing cohorts (D2 10.6 MB per cell)
 - [ ] check why all trees die at 18.75 deg N (hot desert: 28.6 °C mean, 87 mm of rain a year), even though we do not have a soil water limitation. This appears linked to the hight kc_jmax of 0.58 instead of previous default of 0.41.
 
 ## Derive daily BiomeEP forcing from GCB2026 CRUJRA

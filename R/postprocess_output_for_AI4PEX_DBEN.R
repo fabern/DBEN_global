@@ -63,7 +63,7 @@
 # [ ] TODO: cturnleaf, cturnfroots, cturnother: needs annual leaf/root turnover per cohort in rsofun output
 # [ ] TODO: D2 (land use): select the forest LU tile and report per forest area, forest_frac from LU fractions
 #
-# How BiomeEP outputs map onto these variables (rsofun 350b548, branch DBEN_global, src/*_biomee.mod.f90):
+# How BiomeEP outputs map onto these variables (rsofun 8e1ac0b, branch DBEN_global, src/*_biomee.mod.f90):
 #   - output_annual_cohorts: one row per cohort and year. Pools per tree (kg C tree-1), density (tree ha-1),
 #     DBH (cm), height (m), BA, dBA, Acrown, Aleaf (m2 tree-1), GPP, NPP, treeG (kg C tree-1 yr-1), fwood
 #     (fraction of treeG allocated to wood). Written at the end of the year BEFORE mortality and reproduction;
@@ -79,9 +79,9 @@
 #     with a fraction f_initialBSW of their C as sapwood (output_annual_tile$Seedling_C). The seedlings' NPPwood
 #     is reset before it is reported, so their wood is added here (recruitC). Seedling DBH from the allometry
 #     (< 1 cm with the current parameters).
-#   - At most NCohortMax = 150 cohorts per year are reported (50 before rsofun 350b548); further (youngest)
-#     cohorts are missing from output_annual_cohorts. check_biomee_cohorts_complete() (and rsofun) warn about
-#     such years.
+#   - At most NCohortMax = 300 cohorts per year are reported (50 before rsofun 350b548, 150 before 8e1ac0b);
+#     further (youngest) cohorts are missing from output_annual_cohorts. check_biomee_cohorts_complete() (and
+#     rsofun) warn about such years.
 #   - year: rsofun labels years by simulation year, i.e. transient year i is reported as spinupyears + i.
 #     Calendar year = year - spinupyears - 1 + firstyeartrend (checked against the forcing).
 
@@ -235,14 +235,14 @@ tidy_biomee_cohorts <- function(res_biomee, site_meta, years){
       sizeclass_seedling = DBEN_bin_DBHcm(DBH_seedling))
 }
 
-# columns of output_annual_cohorts (rsofun 350b548)
+# columns of output_annual_cohorts (rsofun 8e1ac0b; leafC_max and Aleaf_max since 350b548)
 biomee_cohort_columns <- c(
   "year", "cID", "PFT", "layer", "density", "flayer", "DBH", "dDBH", "height", "age", "BA", "dBA", "Acrown",
   "Aleaf", "NSC", "NSN", "seedC", "leafC", "rootC", "sapwoodC", "heartwoodC", "treeG", "fseed", "fleaf",
   "froot", "fwood", "NPP", "GPP", "Rauto", "N_uptk", "N_fxed", "deathrate", "n_deadtrees", "c_deadtrees",
   "seedN", "leafN", "rootN", "sapwoodN", "heartwoodN", "leafC_max", "Aleaf_max")
 
-# Warn if output_annual_cohorts misses cohorts (more than NCohortMax = 150 cohorts in a year). Returns, invisibly,
+# Warn if output_annual_cohorts misses cohorts (more than NCohortMax = 300 cohorts in a year). Returns, invisibly,
 # per site-year the missing fractions of stems and plant C and whether the year is incomplete
 check_biomee_cohorts_complete <- function(cohorts, tile, tol = 1e-4){
   chk <- cohorts |>
@@ -256,7 +256,7 @@ check_biomee_cohorts_complete <- function(cohorts, tile, tol = 1e-4){
   bad <- dplyr::filter(chk, incomplete)
   if (nrow(bad) > 0) {
     warning(sprintf(paste0(
-      "output_annual_cohorts misses cohorts (more than NCohortMax = 150 in rsofun) in %i of %i site-years: ",
+      "output_annual_cohorts misses cohorts (more than NCohortMax = 300 in rsofun) in %i of %i site-years: ",
       "up to %.1f%% of stems and %.2f%% of plant C. Size-class outputs are incomplete in these years: %s"),
       nrow(bad), nrow(chk), 100 * max(bad$missing_stems), 100 * max(bad$missing_C),
       paste(utils::head(paste(bad$sitename, bad$year), 10), collapse = ", ")),
