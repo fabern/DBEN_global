@@ -57,13 +57,15 @@ cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03" bash analysis/main.sh D1D3 D2  
 - [ ] hand-in to LUBox
 
 Potentially:
-- [ ] Update BiomeEP to output ann_max LAI for each cohort in addition to year-end value.
-   - [ ] e.g. something like res_biomee |>
-      dplyr::transmute(sitename, leafC_max = purrr::map(output_daily_tile, \(daily) { daily |>
-          dplyr::group_by(year) |>
-          dplyr::summarise(leafC_max = max(leafC), .groups = "drop") })) |> tidyr::unnest(leafC_max)
+- [x] Update BiomeEP to output ann_max LAI for each cohort in addition to year-end value.
+   - [x] rsofun 350b548 (branch DBEN_global): `output_annual_cohorts$leafC_max` and `$Aleaf_max`, the maximum
+     per tree during the year. `cleaf` and `lai` use them, so the runs need no daily output
+     (`do_daily_diagnostics = FALSE`, except with `SAVE_RAW=1`)
 - [ ] Update rsofun: rename Nfixrate0 => NfixRate0 ??
-- [ ] Update rsofun: allow for more NCohortOutputs (also document if it is relevant in memory use)
+- [x] Update rsofun: allow for more NCohortOutputs (also document if it is relevant in memory use)
+   - rsofun 350b548: `NCohortMax` 150 instead of 50 (test cells with 2 PFTs had up to 58 cohorts), with a
+     warning when cohorts are missing. Memory: only the output array that rsofun returns per cell grows
+     (D1 2 -> 6 MB, D2 16 -> 49 MB, temporarily in each worker); the stored outputs keep only the existing cohorts
 - [ ] check why all trees die at 18.75 deg N (hot desert: 28.6 °C mean, 87 mm of rain a year), even though we do not have a soil water limitation. This appears linked to the hight kc_jmax of 0.58 instead of previous default of 0.41.
 
 ## Derive daily BiomeEP forcing from GCB2026 CRUJRA

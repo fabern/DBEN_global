@@ -5513,11 +5513,10 @@
       "Maintainer": "Benjamin Stocker <benjamin.stocker@gmail.com>",
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
-      "RemoteRepo": "rsofun",
       "RemoteUsername": "geco-bern",
-      "RemotePkgRef": "geco-bern/rsofun@722d0c5babe7a46943af0f00fe28334725851eef",
-      "RemoteRef": "722d0c5babe7a46943af0f00fe28334725851eef",
-      "RemoteSha": "722d0c5babe7a46943af0f00fe28334725851eef"
+      "RemoteRepo": "rsofun",
+      "RemoteRef": "350b5483d51032dc7c9dba7051c2660dac56b810",
+      "RemoteSha": "350b5483d51032dc7c9dba7051c2660dac56b810"
     },
     "rstudioapi": {
       "Package": "rstudioapi",

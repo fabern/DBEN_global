@@ -29,7 +29,8 @@
 # rerun with OVERWRITE=1.
 #
 # Environment variables:
-#   SAVE_RAW=1   also store the raw rsofun output (~5 MB per cell, ~350 GB globally) and plot the cells in PLOT_SITES
+#   SAVE_RAW=1   also store the raw rsofun output, with the daily output (~5 MB per cell, ~350 GB globally), and plot
+#                the cells in PLOT_SITES. Without it, BiomeE runs without daily output (R/params_biomeEP.R)
 #   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES,
 #                without SITES the reference cells (sites_ref below: Bern and the D-BEN sites FIN, BIA, BCI)
 #   SITES        run only these cells (comma-separated sitenames), e.g. to test; only the bands that contain them
@@ -155,20 +156,19 @@ drivers_for_sim <- function(drivers_D1, lon) {
 
 # one gridcell: the D-BEN forest(s) of the run (one tibble each, as the output of runread_biomee_f() for one LU:
 # sitename, output_daily_tile, output_annual_tile, output_annual_cohorts) and, with SAVE_RAW=1 and several LUs,
-# the raw output. Unless the raw output is stored, keep of the daily output only what the postprocessing uses
-# (annual maximum of leafC), so that a band of ~300 cells fits in memory
+# the raw output. The D-BEN outputs do not need the daily output: it is kept only with SAVE_RAW=1 (raw output,
+# plots), so that a band of ~300 cells fits in memory also if params_siml$do_daily_diagnostics is TRUE
 run_cell <- function(drivers_cell) {
-  trim_daily <- \(daily) if (!settings$save_raw && NROW(daily) > 0) daily[, c("year", "leafC")] else daily
   res <- runread_biomee_f(drivers = drivers_cell, makecheck = TRUE)
   if (!settings$luluc) {
     forest <- unnest_wider(res, data, simplify = FALSE)
-    if ("output_daily_tile" %in% names(forest)) forest$output_daily_tile <- purrr::map(forest$output_daily_tile, trim_daily)
+    if (!settings$save_raw) forest$output_daily_tile <- NULL
     return(list(forests = list(D1 = forest), raw = NULL))
   }
   raw <- if (settings$save_raw) res
-  for (lu in setdiff(names(res), c("sitename", "aggregated"))) {   # LUs: trim daily output, drop restart state
+  for (lu in setdiff(names(res), c("sitename", "aggregated"))) {   # LUs: drop daily output and restart state
     res[[lu]] <- purrr::map(res[[lu]], \(o) {
-      o$output_daily_tile <- trim_daily(o$output_daily_tile)
+      if (!settings$save_raw) o$output_daily_tile <- NULL
       o[setdiff(names(o), c("restart_init_cohort", "restart_init_soil"))]
     })
   }
@@ -195,6 +195,9 @@ for (b in seq_along(files_drivers)) {
     if (nrow(drivers_band) == 0) next
   }
   drivers_band <- set_params_biomee(drivers_band)   # parameters of R/params_biomeEP.R
+  # daily output for the raw output and the plots (SAVE_RAW=1)
+  if (settings$save_raw) drivers_band$params_siml <- purrr::map(drivers_band$params_siml,
+                                                                \(p) dplyr::mutate(p, do_daily_diagnostics = TRUE))
   drivers_band <- drivers_for_sim(drivers_band, lon = lon_of_file[b])
   if (nrow(drivers_band) == 0) next      # D2: no cell with LUH2 data
   t_read <- Sys.time()

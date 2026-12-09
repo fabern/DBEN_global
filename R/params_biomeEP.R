@@ -23,7 +23,9 @@ params_biomee$params_siml <- list(                             # From documentat
   do_closedN_run        = TRUE,                                # do_closedN_run         -    Flag indicating whether doing N closed runs to recover N balance enforcing 0.2 kg N m-2 in the inorganic N pool.
   method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
   method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
-  do_daily_diagnostics  = TRUE)                                # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
+  do_daily_diagnostics  = FALSE)                               # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
+                                                               #   FALSE: the D-BEN outputs do not need it (cleaf, lai: leafC_max, Aleaf_max of the
+                                                               #   cohorts); step 02 sets it to TRUE with SAVE_RAW=1 (raw output and plots)
 # D2, D3: derived from those of D1 in step 02 (R/prepare_BiomeEP_drivers_LULUC.R: D3 as clear-cut of half of
 #         the forest on 1 Jan 1950 in the run D1D3; D2 with the LUH2 land-use change, from 1700 or D2_<year>)
 
