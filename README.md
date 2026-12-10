@@ -26,6 +26,9 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D3
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D2
 
+# 6. maps of the global NetCDF files at selected years (data/outputs_biomeEP/NetCDF_plots/<sim>/)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/04_plot_NetCDF.sh D1 1901,1950,2000,2025   # optional: variables, e.g. cveg,lai,gpp
+
 # 3.-5. all at once, as a chain of SLURM jobs with a timing report (analysis/logs/timing-main_<date>.txt)
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3. (map2tidy)
 cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03" bash analysis/main.sh D1D3 D2   # D1D3: step 5. for D1 and D3
