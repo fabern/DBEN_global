@@ -18,7 +18,7 @@
 #     in git_diff.patch), and is compared with the previous run; outputs in data/outputs_biomeEP/transect/<run ID>/.
 #   - Log every transect run and global simulation below, the newest last: a heading line
 #       <run ID> (<date>, rsofun <commit>, <minutes> min on <cores> cores): <what changed, compared with which run>
-#     (global simulation: <sim> <commit> instead of the run ID), then at most 7 very concise bullet points on how
+#     (global simulation: its run name <sim>_<commit>, e.g. D1_bee0961, instead of the run ID), then at most 7 very concise bullet points on how
 #     the transect compares with the observations (summary.txt, forc.png, fdk.png), or how the global patterns look
 #     (maps of step 04).
 #   ForC score: mean |ln(sim/obs)| over the 31 ForC medians of GPP, NPP, Rh, AGB and biomass (no soil C, no Yakutia)

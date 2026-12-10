@@ -1,43 +1,47 @@
-# Plots the global netCDF files of one D-BEN simulation (analysis/03_gather_outputs.R:
-# data/outputs_biomeEP/NetCDF/<sim>/BiomeEP_<sim>_<variable>.nc) as maps at selected years (the files are annual).
+# Plots the global netCDF files of one run <run> = <out>_<commit> of a D-BEN simulation <out> (D1, D3, D2, D2_<year>;
+# analysis/03_gather_outputs.R: data/outputs_biomeEP/NetCDF/<run>/BiomeEP_<out>_<variable>.nc; R/run_name.R) as maps
+# at selected years (the files are annual).
 #
 # Per variable:
-#   BiomeEP_<sim>_<variable>.png         one map per year: the total over PFTs or size classes (height: the tallest
+#   BiomeEP_<out>_<variable>.png         one map per year: the total over PFTs or size classes (height: the tallest
 #                                        PFT), with the area-weighted mean over the simulated cells in the panel title
-#   BiomeEP_<sim>_<variable>_by_pft.png  variables by PFT only: one map per year and PFT
+#   BiomeEP_<out>_<variable>_by_pft.png  variables by PFT only: one map per year and PFT
 # Fluxes are shown per year (kg C m-2 s-1 * 365 * 86400 s, the 365-day calendar of the simulations) instead of per
 # second. All maps of a figure share one colour scale, capped at the 99th percentile of their values (larger values
 # in the darkest colour): sequential, or diverging around 0 for variables with negative values (e.g. nbp).
 # Grey: cells that were not simulated (_FillValue).
 #
-# Usage:  Rscript analysis/04_plot_NetCDF.R D1                                     # from the project root
-#         Rscript analysis/04_plot_NetCDF.R D1 1901,1950,2000,2025 cveg,lai,gpp    # years and variables ("all")
+# Usage:  Rscript analysis/04_plot_NetCDF.R D1_bee0961                                     # from the project root
+#         Rscript analysis/04_plot_NetCDF.R D1_bee0961 1901,1950,2000,2025 cveg,lai,gpp    # years and variables ("all")
 #         Rscript analysis/04_plot_NetCDF.R D1 1901,2025 all <dir_in> [<dir_out>]  # other input/output directories,
 #                                                       # e.g. <dir_in> = data/outputs_biomeEP_v0.1/NetCDF/D1
-#                                                       # (or its parent .../NetCDF, then <sim> is appended)
-#         sbatch analysis/04_plot_NetCDF.sh D1 [<years> [<variables>]]
-# <dir_out> defaults to the directory NetCDF_plots/<sim> next to NetCDF/, i.e. data/outputs_biomeEP/NetCDF_plots/<sim>.
+#                                                       # (or its parent .../NetCDF, then <run> is appended)
+#         sbatch analysis/04_plot_NetCDF.sh D1_bee0961 [<years> [<variables>]]
+# <run>: a run name <out>_<commit>, or <out> alone for runs before the naming by commit (e.g. D1).
+# <dir_out> defaults to the directory NetCDF_plots/<run> next to NetCDF/, i.e. data/outputs_biomeEP/NetCDF_plots/<run>.
 
 suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
 })
 
+source("R/run_name.R")   # sim_of_run()
 args <- commandArgs(trailingOnly = TRUE)
 arg  <- \(i, default) if (length(args) >= i && nzchar(args[i])) args[i] else default
 
 settings <- list(
-  sim        = arg(1, "D1"),
+  run        = arg(1, NULL) %||% stop("give the run, e.g. D1_bee0961 (data/outputs_biomeEP/NetCDF/<run>/)"),
   years      = as.integer(strsplit(arg(2, "1901,1950,2000,2025"), ",")[[1]]),
   variables  = strsplit(arg(3, "all"), ",")[[1]],
   model_name = "BiomeEP",
   q_max      = 0.99,          # colour scales capped at this quantile of the values of a figure
   secs_year  = 365 * 86400    # fluxes per second -> per year (365-day calendar)
 )
-settings$dir_in  <- sub("/+$", "", arg(4, file.path("data/outputs_biomeEP/NetCDF", settings$sim)))
-# <dir_in> may also be the NetCDF directory of all simulations (step 03 writes to NetCDF/<sim>)
-if (basename(settings$dir_in) != settings$sim && dir.exists(file.path(settings$dir_in, settings$sim))) {
-  settings$dir_in <- file.path(settings$dir_in, settings$sim)
+settings$sim     <- sim_of_run(settings$run)   # <out>, the D-BEN simulation: in the file names
+settings$dir_in  <- sub("/+$", "", arg(4, file.path("data/outputs_biomeEP/NetCDF", settings$run)))
+# <dir_in> may also be the NetCDF directory of all runs (step 03 writes to NetCDF/<run>)
+if (basename(settings$dir_in) != settings$run && dir.exists(file.path(settings$dir_in, settings$run))) {
+  settings$dir_in <- file.path(settings$dir_in, settings$run)
 }
 settings$dir_out <- arg(5, file.path(dirname(dirname(settings$dir_in)), "NetCDF_plots", basename(settings$dir_in)))
 if (anyNA(settings$years)) stop("years must be integers separated by commas, e.g. 1901,1950,2000,2025")

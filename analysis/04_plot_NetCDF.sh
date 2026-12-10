@@ -10,14 +10,14 @@
 #SBATCH --mail-type=fail
 #SBATCH --output=analysis/logs/log-slurm-04_plot_NetCDF-%x_%j.out
 
-# Runs analysis/04_plot_NetCDF.R: maps of the global netCDF files of one simulation at selected years
-# (data/outputs_biomeEP/NetCDF/<sim>/BiomeEP_<sim>_<variable>.nc, written by analysis/03_gather_outputs.R)
-# to data/outputs_biomeEP/NetCDF_plots/<sim>/
+# Runs analysis/04_plot_NetCDF.R: maps of the global netCDF files of one run <run> = <out>_<commit> at selected years
+# (data/outputs_biomeEP/NetCDF/<run>/BiomeEP_<out>_<variable>.nc, written by analysis/03_gather_outputs.R)
+# to data/outputs_biomeEP/NetCDF_plots/<run>/
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
-#         sbatch analysis/04_plot_NetCDF.sh D1                                   # years 1901,1950,2000,2025, all variables
-#         sbatch analysis/04_plot_NetCDF.sh D1 1901,2025 cveg,lai,gpp
-#         bash analysis/04_plot_NetCDF.sh D1                                     # interactively (inside srun)
+#         sbatch analysis/04_plot_NetCDF.sh D1_bee0961                           # years 1901,1950,2000,2025, all variables
+#         sbatch analysis/04_plot_NetCDF.sh D1_bee0961 1901,2025 cveg,lai,gpp
+#         bash analysis/04_plot_NetCDF.sh D1_bee0961                             # interactively (inside srun)
 
 set -euo pipefail
 
@@ -27,8 +27,8 @@ echo "Working directory: $PWD"   # Must be the project root (for renv and the re
 [[ -f renv.lock ]] || { echo "run from the project root (cd ~/GitHub/geco-bern/DBEN_global)" >&2; exit 1; }
 
 sim=${1:-}
-[[ -n "$sim" ]] || { echo "give the simulation as argument, e.g. D1" >&2; exit 1; }
-echo "Simulation: ${sim}"
+[[ -n "$sim" ]] || { echo "give the run as argument, e.g. D1_bee0961 (data/outputs_biomeEP/NetCDF/<run>/)" >&2; exit 1; }
+echo "Run: ${sim}"
 
 source analysis/load_modules_ubelix.sh
 

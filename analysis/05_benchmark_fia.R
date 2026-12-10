@@ -27,7 +27,14 @@ if (!requireNamespace("rFIA", quietly = TRUE) || utils::packageVersion("rFIA") <
 observations_only <- identical(args, "--observations")
 model <- NULL
 if (!observations_only) {
-  model_dir <- Sys.getenv("FIA_MODEL_DIR", "data/outputs_biomeEP/D2/test/fia")
+  # default: the FIA exports of the newest D2 run of selected cells (data/outputs_biomeEP/<D2 run>_<commit>/test/fia)
+  model_dir <- Sys.getenv("FIA_MODEL_DIR", "")
+  if (!nzchar(model_dir)) {
+    candidates <- Sys.glob("data/outputs_biomeEP/D2*_*/test/fia")
+    if (!length(candidates)) stop("No D2 FIA exports in data/outputs_biomeEP/D2*_<commit>/test/fia. Set FIA_MODEL_DIR.")
+    model_dir <- candidates[which.max(file.mtime(candidates))]
+    message("FIA_MODEL_DIR not set: using the newest D2 exports, ", model_dir)
+  }
   bands <- list.files(model_dir, full.names = TRUE, pattern = "^FIA_biomeEP_D2(_[0-9]{4})?_LON_.*\\.rds$")
   if (!length(bands)) stop("No D2 FIA exports in ", model_dir, ". Run step 02 with SAVE_FIA=1 or set FIA_MODEL_DIR.")
   cells <- fia_cell_areas(data_dir, states)

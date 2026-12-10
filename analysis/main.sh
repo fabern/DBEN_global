@@ -8,9 +8,12 @@
 #                                       its step 02 have succeeded
 #   timing                              once all jobs have ended (also when some failed), writes
 #                                       analysis/logs/timing-main_<date>.txt
+# The outputs of a run are named by the git commit of this project at submission (R/run_name.R), e.g.
+# data/outputs_biomeEP/D1_bee0961/ and data/outputs_biomeEP/NetCDF/D1_bee0961/: step 02 needs a clean working
+# tree (commit first), and the project must stay at that commit until the run has ended (step 02 checks it).
 # A job whose dependency failed is cancelled (--kill-on-invalid-dep), so nothing stays pending forever;
 # resubmit the failed array tasks (e.g. sbatch --array=7 analysis/02_run_simulations.sh D1) and then the
-# remaining steps (STEPS="03" bash analysis/main.sh D1).
+# remaining steps (STEPS="03" bash analysis/main.sh D1), at the same commit.
 # main.sh only submits (takes seconds): run it with bash on the login node, not with sbatch.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
@@ -21,7 +24,8 @@
 #         DRY_RUN=1 bash analysis/main.sh D1           # only print the sbatch commands
 #         bash analysis/main.sh report analysis/logs/main_<date>.jobs   # timing so far, at any time
 # Environment: STEPS (default "01 02 03"), N_CHUNKS (default 36, same for steps 01 and 02),
-#              DRY_RUN=1, and for step 02 OVERWRITE=1, SAVE_RAW=1 (see analysis/02_run_simulations.R).
+#              DRY_RUN=1, RUN_COMMIT (only step 03: gather the run of this commit instead of the current one),
+#              and for step 02 OVERWRITE=1, SAVE_RAW=1 (see analysis/02_run_simulations.R).
 
 set -euo pipefail
 shopt -s inherit_errexit   # also stop on errors inside $(...), e.g. a failed sbatch in submit()
@@ -87,6 +91,14 @@ STEPS=${STEPS:-01 02 03}
 N_CHUNKS=${N_CHUNKS:-36}
 DRY_RUN=${DRY_RUN:-0}
 has_step() { [[ " $STEPS " == *" $1 "* ]]; }
+# commit of the run (folders <out>_<commit>), fixed at submission
+commit=${RUN_COMMIT:-$(git describe --always --dirty --abbrev=7 --exclude '*')}
+if has_step 02; then
+  [[ $commit == "$(git describe --always --dirty --abbrev=7 --exclude '*')" ]] ||
+    { echo "RUN_COMMIT=${commit} is not the current commit: step 02 runs the current one" >&2; exit 1; }
+  [[ $commit != *-dirty || $DRY_RUN == 1 ]] ||
+    { echo "uncommitted changes (git status): commit them first, the outputs of a run are named by its commit" >&2; exit 1; }
+fi
 
 stamp=$(date '+%Y-%m-%d_%H-%M-%S')
 mkdir -p analysis/logs
@@ -94,7 +106,7 @@ jobs_file=analysis/logs/main_${stamp}.jobs
 [[ $DRY_RUN == 1 ]] && jobs_file=$(mktemp)
 {
   echo "submitted $(date +%s) ${stamp}"
-  echo "# simulations: ${sims[*]}; steps: ${STEPS}; N_CHUNKS: ${N_CHUNKS}; git: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  echo "# simulations: ${sims[*]}; steps: ${STEPS}; N_CHUNKS: ${N_CHUNKS}; commit of the run: ${commit}"
 } > "$jobs_file"
 
 # submit <label> <sbatch options and script>: records the job id in the .jobs file and prints it
@@ -125,13 +137,13 @@ for sim in "${sims[@]}"; do
   if has_step 02; then
     dep=(); [[ -n $id01 ]] && dep=(--dependency=aftercorr:"${id01}")
     id02=$(submit "02_run_simulations_${sim}" "${dep[@]}" --array=1-"${N_CHUNKS}"%10 \
-      --export=ALL,N_CHUNKS="${N_CHUNKS}" analysis/02_run_simulations.sh "$sim")
+      --export=ALL,N_CHUNKS="${N_CHUNKS}",RUN_COMMIT="${commit}" analysis/02_run_simulations.sh "$sim")
   fi
   if has_step 03; then
     prev=${id02:-$id01}
     dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
     for out in $(outputs_of "$sim"); do
-      submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "$out" > /dev/null
+      submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "${out}_${commit}" > /dev/null
     done
   fi
 done
@@ -153,6 +165,7 @@ fi
 sbatch --parsable "${timing[@]}" > /dev/null
 
 echo
+echo "Run: commit ${commit}, outputs in data/outputs_biomeEP/<simulation>_${commit}/"
 echo "Jobs: ${jobs_file}"
 echo "Timing report when all jobs have ended: ${timing_file}"
 echo "Progress: squeue --me    Timing so far: bash analysis/main.sh report ${jobs_file}"

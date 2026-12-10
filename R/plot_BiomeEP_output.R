@@ -22,11 +22,11 @@ pft_palette <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17
 #'   plot2_daily_sim daily BiomeE output
 #'   plot3_DBEN      D-BEN outputs: by PFT over time, and by size class (stacked by tree PFT) averaged over 1996-2025
 #' @examples
-#' res_biomee <- readRDS("data/outputs_biomeEP/D1/test/results_biomeEP_D1_LON_+007.750.rds")
-#' out_DBEN   <- readRDS("data/outputs_biomeEP/D1/test/DBEN-output_biomeEP_D1_LON_+007.750.rds")
+#' res_biomee <- readRDS("data/outputs_biomeEP/D1_<commit>/test/results_biomeEP_D1_LON_+007.750.rds")
+#' out_DBEN   <- readRDS("data/outputs_biomeEP/D1_<commit>/test/DBEN-output_biomeEP_D1_LON_+007.750.rds")
 #' drivers    <- set_params_biomee(readRDS("data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_+007.750.rds")) # R/params_biomeEP.R
 #' plot_biomeEP_cell(res_biomee[1, ], drivers[match(res_biomee$sitename[1], drivers$sitename), ], out_DBEN,
-#'                   dir_plots = "data/outputs_biomeEP/D1/test/plots")
+#'                   dir_plots = "data/outputs_biomeEP/D1_<commit>/test/plots")
 plot_biomeEP_cell <- function(res_cell, drivers_cell, out_DBEN, dir_plots, prefix = "", label = ""){
   stopifnot(nrow(res_cell) == 1, nrow(drivers_cell) == 1, res_cell$sitename == drivers_cell$sitename)
   site <- res_cell$sitename

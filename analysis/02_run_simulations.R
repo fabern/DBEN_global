@@ -16,11 +16,14 @@
 # Runs all driver bands data/drivers_biomeEP/D1/drivers_biomeEP_D1_LON_*.rds with band centre in
 # [lon_min, lon_max] (the cells of a band in parallel, on SLURM_CPUS_PER_TASK cores, one worker pinned to each
 # CPU of the job: R/lapply_pinned.R) and writes per band, for each D-BEN simulation <out> of the run
-# (D1: D1; D1D3: D1 and D3; D2, D2_<year>: the same)
-#   data/outputs_biomeEP/<out>/DBEN-output_biomeEP_<out>_LON_*.rds  D-BEN outputs (merged to netCDF in step 03)
-#   data/outputs_biomeEP/<out>/plots/<out>_<sitename>_plot*.png     plots (plot_biomeEP_cell()), only with SAVE_RAW=1
-#   data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds      raw rsofun output, only with SAVE_RAW=1
+# (D1: D1; D1D3: D1 and D3; D2, D2_<year>: the same), in folders named by the git commit of this project
+# (R/run_name.R; e.g. data/outputs_biomeEP/D1_bee0961/)
+#   data/outputs_biomeEP/<out>_<commit>/DBEN-output_biomeEP_<out>_LON_*.rds  D-BEN outputs (netCDF: step 03)
+#   data/outputs_biomeEP/<out>_<commit>/plots/<out>_<sitename>_plot*.png     plots, only with SAVE_RAW=1
+#   data/outputs_biomeEP/<sim>_<commit>/results_biomeEP_<sim>_LON_*.rds      raw rsofun output, only with SAVE_RAW=1
 #                                                                   (D1D3, D2: per LU, as runread_biomee_f() returns it)
+# A run of all cells needs a clean working tree (commit first): the folder name is the commit that ran. Do not
+# commit while a run is queued: RUN_COMMIT (set by analysis/main.sh at submission) must equal the commit.
 # The parameters come from R/params_biomeEP.R (the driver files hold only forcing and location; parameters that
 # older driver files still hold are replaced). Each D-BEN output file records them, with the rsofun and git
 # commits (attribute "provenance", biomee_provenance()).
@@ -36,13 +39,15 @@
 #   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES,
 #                without SITES the reference cells (sites_ref below: Bern and the D-BEN sites FIN, BIA, BCI)
 #   SITES        run only these cells (comma-separated sitenames), e.g. to test; only the bands that contain them
-#                are read. Their outputs go to data/outputs_biomeEP/<out>/test/, so they never replace a complete
-#                band (step 03 ignores them)
+#                are read. Their outputs go to data/outputs_biomeEP/<out>_<commit>/test/, so they never replace a
+#                complete band (step 03 ignores them); also with uncommitted changes (<commit>-dirty, with
+#                git_diff.patch)
+#   RUN_COMMIT   commit of the run (analysis/main.sh sets it at submission): stop if the project is at another one
 #   OVERWRITE=1  also rerun bands that are up to date
 #   PIN_WORKERS=0  run the cells with parallel::mclapply() instead (workers not pinned to CPUs), e.g. to compare
 #
 # Interactively (without arguments, e.g. in RStudio) it runs the test case: D1, only the reference cells
-# (Bern, FIN, BIA, BCI), with raw output and plots in data/outputs_biomeEP/D1/test/. Redo the plots without
+# (Bern, FIN, BIA, BCI), with raw output and plots in data/outputs_biomeEP/D1_<commit>/test/. Redo the plots without
 # rerunning: see ?plot_biomeEP_cell (example in R/plot_BiomeEP_output.R).
 
 
@@ -55,6 +60,7 @@ source(here::here("R/postprocess_output_LULUC.R"))           # D-BEN forest of a
 source(here::here("R/plot_BiomeEP_output.R"))                # plot_biomeEP_cell()
 source(here::here("R/lapply_pinned.R"))                      # lapply_pinned(): parallel, workers pinned to CPUs
 source(here::here("R/params_biomeEP.R"))                      # set_params_biomee(): all parameters
+source(here::here("R/run_name.R"))                            # git_commit(), run_name(): output folders <sim>_<commit>
 
 # Settings ----
 args_cli <- commandArgs(trailingOnly = TRUE)   # <sim> <lon_min> <lon_max>; none: test case
@@ -102,8 +108,18 @@ settings$forests <- switch(settings$sim_type, D1 = c(D1 = "D1"), D1D3 = c(D1 = "
                            D2 = stats::setNames("D2", settings$sim))
 settings$plot_sites <- split_sites(Sys.getenv("PLOT_SITES", paste(if (length(settings$sites) > 0) settings$sites else
                                                                     sites_ref, collapse = ",")))
-settings$dirs_out   <- file.path(settings$dir_outputs, names(settings$forests))    # D-BEN outputs and plots
-settings$dir_raw    <- file.path(settings$dir_outputs, settings$sim)               # raw rsofun output
+# the run is named by the git commit of this project (R/run_name.R): outputs in data/outputs_biomeEP/<out>_<commit>/
+settings$commit <- git_commit()
+if (nzchar(Sys.getenv("RUN_COMMIT")) && Sys.getenv("RUN_COMMIT") != settings$commit) {
+  stop("the project is at commit ", settings$commit, ", but the run was submitted at ", Sys.getenv("RUN_COMMIT"),
+       " (RUN_COMMIT): do not commit or edit while a run is queued; submit the run again")
+}
+if (endsWith(settings$commit, "-dirty") && length(settings$sites) == 0) {
+  stop("uncommitted changes (git status): commit them first, the outputs of a run are named by its commit ",
+       "(or run some cells with SITES)")
+}
+settings$dirs_out   <- file.path(settings$dir_outputs, run_name(names(settings$forests), settings$commit))  # D-BEN outputs, plots
+settings$dir_raw    <- file.path(settings$dir_outputs, run_name(settings$sim, settings$commit))             # raw rsofun output
 if (length(settings$sites) > 0) {   # runs of selected cells: never replace complete bands, always rerun
   settings$dirs_out  <- file.path(settings$dirs_out, "test")
   settings$dir_raw   <- file.path(settings$dir_raw, "test")
@@ -112,6 +128,9 @@ if (length(settings$sites) > 0) {   # runs of selected cells: never replace comp
 settings$dir_fia <- file.path(settings$dirs_out, "fia")
 for (d in c(settings$dirs_out, if (settings$save_raw) settings$dir_raw, if (settings$save_fia) settings$dir_fia)) {
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
+}
+if (endsWith(settings$commit, "-dirty")) {   # test cells with uncommitted changes: keep the changes with the outputs
+  for (d in settings$dirs_out) system2("git", c("-C", here::here(), "diff", "HEAD"), stdout = file.path(d, "git_diff.patch"))
 }
 
 files_drivers <- list.files(settings$dir_drivers, full.names = TRUE, pattern = "^drivers_biomeEP_D1_LON_.*\\.rds$")

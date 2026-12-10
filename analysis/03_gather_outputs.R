@@ -1,10 +1,14 @@
-# Merges the D-BEN outputs of BiomeEP per longitude band (analysis/02_run_simulations.R:
-# data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds) into one global netCDF file per variable,
+# Merges the D-BEN outputs of BiomeEP per longitude band of a run <run> = <out>_<commit>
+# (analysis/02_run_simulations.R: data/outputs_biomeEP/<run>/DBEN-output_biomeEP_<out>_LON_*.rds; R/run_name.R;
+# <out>: the D-BEN simulation, D1, D3, D2 or D2_<year>; step 02 run D1D3 writes D1 and D3) into one global netCDF
+# file per variable,
 # following the example file of the protocol (data-raw/email_example_output_NetCDF/LPJGUESS_cwood_size.nc):
 # netCDF-4 (deflate 4), float values with _FillValue 1e20, dimensions (sizeclass or pft, time, lat, lon),
 # time as integer year, sizeclass as the DBH bin midpoint (cm).
 #
-# Output: data/outputs_biomeEP/NetCDF/<sim>/BiomeEP_<sim>_<variable>.nc on the global 0.5 deg grid.
+# Output: data/outputs_biomeEP/NetCDF/<run>/BiomeEP_<out>_<variable>.nc on the global 0.5 deg grid (the file names
+# of the protocol). All bands must have run at the commit of the run name (a name without commit, e.g. "D1": an
+# older run, not checked).
 # Cells that were not simulated are _FillValue. Size classes and PFTs without trees are 0 (as required by
 # the protocol), except height, which is _FillValue for absent PFTs.
 # D2 and D3 also have cmort and stemmort by mechanism (<var>_natural, _harvest, _clearing, _clearcut).
@@ -12,16 +16,17 @@
 # Each band file is read once and written into all variable files. The files are chunked by longitude
 # (one chunk = one band), so a band is written as complete chunks and memory stays at one band.
 #
-# Usage:  Rscript analysis/03_gather_outputs.R D1          # from the project root
-#         Rscript analysis/03_gather_outputs.R D1 <dir_in> <dir_out>   # other input/output directories
-#         sbatch analysis/03_gather_outputs.sh D1
+# Usage:  Rscript analysis/03_gather_outputs.R D1_bee0961          # from the project root
+#         Rscript analysis/03_gather_outputs.R D1_bee0961 <dir_in> <dir_out>   # other input/output directories
+#         sbatch analysis/03_gather_outputs.sh D1_bee0961
 
 source("R/postprocess_output_for_AI4PEX_DBEN.R") # DBEN_size_classes_DBHcm, DBEN_bin_DBHcm
+source("R/run_name.R")                            # sim_of_run(), commit_of_run()
 
 args <- commandArgs(trailingOnly = TRUE)
 
 settings <- list(
-  sim         = if (length(args) >= 1) args[1] else "D1",
+  run         = if (length(args) >= 1) args[1] else stop("give the run, e.g. D1_bee0961 (data/outputs_biomeEP/<run>/)"),
   model_name  = "BiomeEP",
   years       = 1901:2025,                          # protocol: outputs for 1901 to 2025
   res         = 0.5,                                # grid resolution (deg), cell centres at x.25 and x.75
@@ -30,8 +35,10 @@ settings <- list(
   institution = "Geocomputation and Earth Observation (GECO), Institute of Geography, University of Bern",
   protocol    = "D-BEN Phase II global protocol V1.6.2 (2026-09-17)"
 )
-settings$dir_in  <- if (length(args) >= 2) args[2] else file.path("data/outputs_biomeEP", settings$sim)
-settings$dir_out <- if (length(args) >= 3) args[3] else file.path("data/outputs_biomeEP/NetCDF", settings$sim)
+settings$sim     <- sim_of_run(settings$run)      # <out>, the D-BEN simulation: in the file names
+settings$commit  <- commit_of_run(settings$run)   # NA: run before the naming by commit
+settings$dir_in  <- if (length(args) >= 2) args[2] else file.path("data/outputs_biomeEP", settings$run)
+settings$dir_out <- if (length(args) >= 3) args[3] else file.path("data/outputs_biomeEP/NetCDF", settings$run)
 
 
 # Input files and template ----
@@ -180,6 +187,10 @@ for (file in files) {
          basename(file), ". Rerun step 02 for the bands of the older run (OVERWRITE=1)")
   }
   commits <- union(commits, attr(out, "provenance")$git %||% NA_character_)
+  if (!is.na(settings$commit) && !startsWith(attr(out, "provenance")$git %||% "", sub("-dirty$", "", settings$commit))) {
+    stop("band ran at commit ", attr(out, "provenance")$git %||% "unknown", ", not at the commit of the run ",
+         settings$run, ": ", basename(file))
+  }
   vars <- c(out$POOLS, out$FLUXES)
   if (!setequal(names(vars), var_info$name)) stop("other variables than in ", basename(files[1]), ": ", basename(file))
 

@@ -25,18 +25,19 @@ bash data-raw/proc_FluxDataKit.sh          # daily tower fluxes and site metadat
 Rscript data-raw/proc_FIA.R                # FIA plots of Vermont, West Virginia and Colorado
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh [--ref <run>]
 
-# 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
+# 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude). Commit first: the outputs of a run
+# are named by the git commit of this project, <sim>_<commit> (e.g. data/outputs_biomeEP/D1_bee0961/; R/run_name.R).
 # land-use setups, from the D1 drivers of step 3. (see "Land-use simulations D3 and D2" below)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1D3   # D3 (and D1 again in single simulation (more efficient))
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D2
 
-# 5. merge output files per longitude to a single global NetCDF per output variable (and per D1, D2, ...)
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D3
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D2
+# 5. merge output files per longitude to a single global NetCDF per output variable, per run <sim>_<commit>
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1_<commit>
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D3_<commit>
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D2_<commit>
 
-# 6. maps of the global NetCDF files at selected years (data/outputs_biomeEP/NetCDF_plots/<sim>/)
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/04_plot_NetCDF.sh D1 1901,1950,2000,2025   # optional: variables, e.g. cveg,lai,gpp
+# 6. maps of the global NetCDF files at selected years (data/outputs_biomeEP/NetCDF_plots/<sim>_<commit>/)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/04_plot_NetCDF.sh D1_<commit> 1901,1950,2000,2025   # optional: variables, e.g. cveg,lai,gpp
 
 # 3.-5. all at once, as a chain of SLURM jobs with a timing report (analysis/logs/timing-main_<date>.txt)
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3. (map2tidy)
@@ -104,8 +105,8 @@ Rscript analysis/05_benchmark_fia.R
 The benchmark writes `pft_carbon_shares.csv`, `mixed_forest_area.csv`, and
 `species_crosswalk.csv` under `data/validation/FIA/benchmark/`. The observations-only command writes
 the FIA columns under `data/validation/FIA/observations/`. The comparison reads the selected-cell exports in
-`data/outputs_biomeEP/D2/test/fia/`. Set `FIA_MODEL_DIR` to use a full D2 run exported with
-`SAVE_FIA=1`, for example `data/outputs_biomeEP/D2/fia/`.
+`data/outputs_biomeEP/D2_<commit>/test/fia/` (by default the newest). Set `FIA_MODEL_DIR` to use a full D2 run
+exported with `SAVE_FIA=1`, for example `data/outputs_biomeEP/D2_<commit>/fia/`.
 
 Carbon shares use live tree aboveground carbon from FIA's `CARBON_AG` and BiomeEP's annual maximum
 leaf carbon plus 80% of wood carbon, following the D-BEN aboveground wood conversion. The cutoff
@@ -274,10 +275,13 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
-   `data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds`, gathered in step `03`.
+   `data/outputs_biomeEP/<sim>_<commit>/DBEN-output_biomeEP_<sim>_LON_*.rds`, gathered in step `03`. The run is
+   named by the git commit of this project (`R/run_name.R`): a run of all cells needs a clean working tree, and
+   `analysis/main.sh` fixes the commit at submission (`RUN_COMMIT`), so do not commit while a run is queued.
    ~37 s per cell (1901 spin-up years + 125 years), ~71,000 land cells, i.e. ~730 CPU hours per simulation.
    `SAVE_RAW=1` also keeps the raw rsofun output (~5 MB per cell) and plots the cells in `PLOT_SITES`
-   (`R/plot_BiomeEP_output.R`); `SITES` runs only some cells (outputs in `data/outputs_biomeEP/<sim>/test/`);
+   (`R/plot_BiomeEP_output.R`); `SITES` runs only some cells (outputs in `data/outputs_biomeEP/<sim>_<commit>/test/`,
+   also with uncommitted changes: `<commit>-dirty`, with `git_diff.patch`);
    `OVERWRITE=1` reruns bands that are up to date (needed after changing rsofun, which the up-to-date check
    does not see). Run interactively (without arguments), the script runs the test case: D1 in the reference
    cells (Bern and the cells of the D-BEN sites FIN, BIA, BCI), with raw output and plots.
@@ -306,7 +310,7 @@ band from the D1 drivers of step 01 (same climate and parameters) and are not st
 same longitude chunks, pinned workers, `SITES`, `SAVE_RAW`, `PLOT_SITES`, `OVERWRITE`), and `bash analysis/main.sh D1D3 D2`
 chains steps 02 and 03. [`R/postprocess_output_LULUC.R`](R/postprocess_output_LULUC.R) combines the forest LUs to
 one forest per unit forest area, which then goes through `postprocess_output_for_AI4PEX_DBEN()` as in D1. With
-`SAVE_RAW=1` the raw output of all LUs goes to `data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds`.
+`SAVE_RAW=1` the raw output of all LUs goes to `data/outputs_biomeEP/<sim>_<commit>/results_biomeEP_<sim>_LON_*.rds`.
 
 **Mortality reporting.** In D2 and D3, `cmort` and `stemmort` also include the trees removed by the land-use
 transitions, by their DBH immediately before the transition (rsofun output `output_luc_pretransition`). The parts
@@ -319,9 +323,10 @@ the transitions, so `forest_frac` upscales them; removals in a year that leaves 
   half of it moves to the empty LU `regrowth`, which starts from the initial cohorts (seedlings) on the soil, litter and
   water of the 1949 forest; the wood goes to the product pools. Moving area does not change the per-area state of
   `primary`, which stays identical to D1 (checked: raw and D-BEN outputs of step 02 and of this run are identical).
-  Outputs: D3 = `primary` until 1949, then `regrowth` (`data/outputs_biomeEP/D3/`, `sbatch analysis/03_gather_outputs.sh D3`),
-  and D1 = `primary` (`data/outputs_biomeEP/D1/`, the same files as `sbatch analysis/02_run_simulations.sh D1`,
-  `sbatch analysis/03_gather_outputs.sh D1`): one run gives both. ~45 s per cell (D1 alone: ~37 s).
+  Outputs: D3 = `primary` until 1949, then `regrowth` (`data/outputs_biomeEP/D3_<commit>/`,
+  `sbatch analysis/03_gather_outputs.sh D3_<commit>`), and D1 = `primary` (`data/outputs_biomeEP/D1_<commit>/`, the
+  same files as `sbatch analysis/02_run_simulations.sh D1`, `sbatch analysis/03_gather_outputs.sh D1_<commit>`): one
+  run gives both. ~45 s per cell (D1 alone: ~37 s).
 - **D2** (`sbatch data-raw/proc_luh2_DBEN.sh` once, then `sbatch analysis/02_run_simulations.sh D2`): land-use
   change of LUH2-GCB2026 (`/storage/capacity/occr_geco/data_2/archive/LUH2-GCB2026_chini_2026/`), as in TRENDY S3.
   [`data-raw/proc_luh2_DBEN.sh`](data-raw/proc_luh2_DBEN.sh) (CDO, ~5 min) aggregates the LUH2 states and transitions
@@ -335,7 +340,7 @@ the transitions, so `forest_frac` upscales them; removals in a year that leaves 
   `forest_frac` = primary + secondary fraction of the land. ~100 s per cell with forest (two forest LUs), cells
   without forest are fast. `D2_<year>` (e.g. `sbatch analysis/02_run_simulations.sh D2_1901`) starts the land-use
   change in `<year>` (1700–1901): spin-up with the LU fractions of `<year> - 1`; `D2_1901` uses the D1 forcing
-  (no land-use change before 1901). Outputs in `data/outputs_biomeEP/D2_1901/`, `sbatch analysis/03_gather_outputs.sh D2_1901`
+  (no land-use change before 1901). Outputs in `data/outputs_biomeEP/D2_1901_<commit>/`, `sbatch analysis/03_gather_outputs.sh D2_1901_<commit>`
   (netCDF files named `BiomeEP_D2_1901_*.nc`).
 
 Caveats:
@@ -381,16 +386,19 @@ drivers_biomeEP$init_soil   # init_fast_soil_C,init_slow_soil_C,init_Nmineral,N_
 ## Plan: postprocess BiomeEP output
 
 ## Merge postprocessed BiomeEP output to NetCDF
-[`analysis/03_gather_outputs.R`](analysis/03_gather_outputs.R) (`sbatch analysis/03_gather_outputs.sh D1`)
-merges the per-band D-BEN outputs of `02_run_simulations.R`
-(`data/outputs_biomeEP/<sim>/DBEN-output_biomeEP_<sim>_LON_*.rds`) into one global netCDF per variable,
+[`analysis/03_gather_outputs.R`](analysis/03_gather_outputs.R) (`sbatch analysis/03_gather_outputs.sh D1_<commit>`)
+merges the per-band D-BEN outputs of a run of `02_run_simulations.R`
+(`data/outputs_biomeEP/<sim>_<commit>/DBEN-output_biomeEP_<sim>_LON_*.rds`) into one global netCDF per variable,
 following the example file in `data-raw/email_example_output_NetCDF/` (netCDF-4, float, dimensions
 `(sizeclass|pft, time, lat, lon)` on the global 0.5° grid, `_FillValue` for cells that were not simulated).
-Output to
-- `data/outputs_biomeEP/NetCDF/D1/BiomeEP_D1_cwood.nc` etc...
-- `data/outputs_biomeEP/NetCDF/D2/BiomeEP_D2_cwood.nc` etc...
-- `data/outputs_biomeEP/NetCDF/D3/BiomeEP_D3_cwood.nc` etc...
-- `data/outputs_biomeEP/NetCDF/D4/BiomeEP_D4_cwood.nc` etc...
+All bands must have run at the commit of the run name. Output to (file names of the protocol)
+- `data/outputs_biomeEP/NetCDF/D1_<commit>/BiomeEP_D1_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D2_<commit>/BiomeEP_D2_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D3_<commit>/BiomeEP_D3_cwood.nc` etc...
+- `data/outputs_biomeEP/NetCDF/D4_<commit>/BiomeEP_D4_cwood.nc` etc...
+
+Older runs, before the naming by commit, are in folders without a commit (e.g. `data/outputs_biomeEP/D1/`); steps
+03 and 04 take such a name too (`sbatch analysis/03_gather_outputs.sh D1`).
 
 For D2 and D3 (`analysis/02_run_simulations.R` with `D2` or `D1D3`), `forest_frac` and the comments of `forest_frac` and
 `nbp` describe the land-use setup.
