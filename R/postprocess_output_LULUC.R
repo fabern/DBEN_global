@@ -17,7 +17,8 @@
 #' @param forest "D1": LU primary (run D1D3);
 #'               "D3": LU primary before year_clearcut, LU regrowth from year_clearcut on (run D1D3);
 #'               "D2": LUs primary and secondary, weighted by their fractions (runs D2, D2_<year>)
-#' @return tibble(sitename, output_daily_tile, output_annual_tile, output_annual_cohorts)
+#' @return tibble(sitename, output_daily_tile, output_annual_tile, output_annual_cohorts), for D2 and D3 also
+#'         output_luc_mortality: the trees removed by the LU transitions (luluc_removals())
 luluc_forest_output <- function(res, drivers, forest = c("D1", "D3", "D2"), year_clearcut = 1950){
   forest <- match.arg(forest)
   lus <- switch(forest, D1 = "primary", D3 = c("primary", "regrowth"), D2 = c("primary", "secondary"))
@@ -78,8 +79,53 @@ luluc_forest_output <- function(res, drivers, forest = c("D1", "D3", "D2"), year
       for (v in vars_d) daily[[v]] <- weighted(vapply(dailies, \(d) d[[v]], numeric(nrow(daily))), wd)
     }
 
-    tibble::tibble(sitename = res$sitename[i], output_daily_tile = list(daily),
-                   output_annual_tile = list(tile), output_annual_cohorts = list(cohorts))
+    out <- tibble::tibble(sitename = res$sitename[i], output_daily_tile = list(daily),
+                          output_annual_tile = list(tile), output_annual_cohorts = list(cohorts))
+    # D2, D3: trees removed by the LU transitions, per unit area of the forest after the transitions
+    if (forest != "D1") {
+      out$output_luc_mortality <- list(luluc_removals(out_lu, drivers$luc_forcing[[i]], forest, ps$spinupyears,
+                                                      forest_area = rowSums(ifelse(w > 0, frac, 0))))
+    }
+    out
+  })
+}
+
+
+#' Trees removed by the LU transitions of D2 and D3, by mechanism and size class
+#'
+#' The trees of a forest LU immediately before the transitions of a year (output_luc_pretransition of rsofun, per
+#' area of the LU) times the fraction of the land that a transition takes from it, divided by the forest area after
+#' the transitions (fraction of the land): per unit forest area like all outputs, so that forest_frac upscales them.
+#'   D2 harvest   primary forest harvested to secondary forest (primf_harv) and secondary forest harvest
+#'   D2 clearing  primary and secondary forest converted to nonforest
+#'   D3 clearcut  primary forest clear-cut to regrowth (per area of the regrowth, i.e. per area cleared)
+#' Removals of a year without forest after the transitions (all forest cleared) cannot be given per forest area and
+#' are not reported.
+#'
+#' @param out_lu outputs of the forest LUs (named list), in the order of init_lu (index in luc)
+#' @param luc luc_forcing of the site, array [from LU, to LU, transient year]
+#' @param forest "D3" or "D2"
+#' @param spinupyears spin-up years (model year of transient year t: spinupyears + t)
+#' @param forest_area area of the reported forest after the transitions, fraction of the land, per model year
+#' @return named list (by mechanism) of tibble(year: model year, sizeclass, cmort: kg C m-2, stemmort: ha-1)
+luluc_removals <- function(out_lu, luc, forest, spinupyears, forest_area) {
+  pre <- lapply(out_lu, \(o) o$output_luc_pretransition)
+  if (any(vapply(pre, is.null, logical(1)))) {
+    stop("no output_luc_pretransition in the BiomeEP output: D2 and D3 need rsofun aecdd9c or later", call. = FALSE)
+  }
+  t <- seq_len(nrow(pre[[1]]$wood))                     # transient years
+  area <- forest_area[spinupyears + t]
+  area[area <= 0] <- NA
+  transitions <- switch(forest,                         # c(<from LU> = <index of the receiving LU>)
+                        D2 = list(harvest = c(primary = 2, secondary = 2), clearing = c(primary = 3, secondary = 3)),
+                        D3 = list(clearcut = c(primary = 2)))
+  lapply(transitions, \(to) {
+    removed <- \(var) Reduce(`+`, lapply(names(to), \(lu) pre[[lu]][[var]] * luc[match(lu, names(out_lu)), to[[lu]], t])) / area
+    wood  <- removed("wood")                            # [transient year, size class]
+    stems <- removed("stems")
+    idx   <- which(wood > 0 | stems > 0, arr.ind = TRUE)
+    tibble::tibble(year = spinupyears + idx[, 1], sizeclass = DBEN_sizeclasses[idx[, 2]],
+                   cmort = wood[idx], stemmort = stems[idx])
   })
 }
 

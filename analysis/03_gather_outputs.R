@@ -7,6 +7,7 @@
 # Output: data/outputs_biomeEP/NetCDF/<sim>/BiomeEP_<sim>_<variable>.nc on the global 0.5 deg grid.
 # Cells that were not simulated are _FillValue. Size classes and PFTs without trees are 0 (as required by
 # the protocol), except height, which is _FillValue for absent PFTs.
+# D2 and D3 also have cmort and stemmort by mechanism (<var>_natural, _harvest, _clearing, _clearcut).
 #
 # Each band file is read once and written into all variable files. The files are chunked by longitude
 # (one chunk = one band), so a band is written as complete chunks and memory stays at one band.

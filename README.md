@@ -180,7 +180,7 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    **Turnover of deciduous leaves** (rsofun 5a5e010): leaves of a deciduous cohort that have
    stayed on longer than the leaf life span (`leafLS = c_LLS * LMA`) turn over at `1/leafLS` per year, as those
    of evergreens; before, deciduous leaves that were never shed (always warm and wet) did not turn over.
-   **Species recovery** (rsofun cc69f70a, pinned: 2527d2a): every 5 years (`species_recovery_years`), the PFTs
+   **Species recovery** (rsofun cc69f70a, pinned: aecdd9c): every 5 years (`species_recovery_years`), the PFTs
    that died out in a cell and can establish there are seeded again as in `init_cohort`, with C and N from the
    slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
    rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
@@ -221,6 +221,13 @@ same longitude chunks, pinned workers, `SITES`, `SAVE_RAW`, `PLOT_SITES`, `OVERW
 chains steps 02 and 03. [`R/postprocess_output_LULUC.R`](R/postprocess_output_LULUC.R) combines the forest LUs to
 one forest per unit forest area, which then goes through `postprocess_output_for_AI4PEX_DBEN()` as in D1. With
 `SAVE_RAW=1` the raw output of all LUs goes to `data/outputs_biomeEP/<sim>/results_biomeEP_<sim>_LON_*.rds`.
+
+**Mortality reporting.** In D2 and D3, `cmort` and `stemmort` also include the trees removed by the land-use
+transitions, by their DBH immediately before the transition (rsofun output `output_luc_pretransition`). The parts
+are written as separate files with the same units and dimensions: `_natural` (mortality of the cohorts) and
+`_harvest` (primary forest harvest and secondary forest harvest) and `_clearing` (forest converted to nonforest)
+in D2, `_clearcut` in D3 (only in 1950, per area cleared). Like all outputs they are per unit forest area after
+the transitions, so `forest_frac` upscales them; removals in a year that leaves no forest in a cell are not reported.
 
 - **D1D3** (`sbatch analysis/02_run_simulations.sh D1D3`): LU `primary` (fraction 1) is D1. On 1 January 1950,
   half of it moves to the empty LU `regrowth`, which starts from the initial cohorts (seedlings) on the soil, litter and

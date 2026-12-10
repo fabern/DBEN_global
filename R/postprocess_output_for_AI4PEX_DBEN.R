@@ -45,8 +45,8 @@
 #   Table 2. Fluxes                     prio  units          dims (+ time, lat, lon)  BiomeEP
 #   [x] WBgrowth_size  gross wood growth  3   kg C m-2 yr-1  sizeclass   wood allocation (NPPwood) + wood of recruits
 #   [x] WBgrowth       gross wood growth  3   kg C m-2 yr-1  pft         idem
-#   [x] cmort          wood C mortality   3   kg C m-2 yr-1  sizeclass   total only (mechanisms not separable, see below)
-#   [x] stemmort       stem mortality     3   count ha-1 yr-1 sizeclass  total only
+#   [x] cmort          wood C mortality   3   kg C m-2 yr-1  sizeclass   total (D2, D3: also by mechanism, see below)
+#   [x] stemmort       stem mortality     3   count ha-1 yr-1 sizeclass  idem
 #   [x] gpp            GPP                2   kg C m-2 s-1   pft         note: per second
 #   [x] npp            NPP                2   kg C m-2 s-1   pft         note: per second
 #   [x] nbp            NBP                2   kg C m-2 s-1   -           NPP - Rh (no fire, no harvest)
@@ -61,7 +61,7 @@
 #
 # [ ] TODO: cturnleaf, cturnfroots, cturnother: needs annual leaf/root turnover per cohort in rsofun output
 #
-# How BiomeEP outputs map onto these variables (rsofun 2527d2a, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
+# How BiomeEP outputs map onto these variables (rsofun aecdd9c, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
 #   - output_annual_cohorts: one row per cohort and year. Pools per tree (kg C tree-1), density (tree ha-1),
 #     DBH (cm), height (m), BA, dBA, Acrown, Aleaf (m2 tree-1), GPP, NPP, treeG (kg C tree-1 yr-1), fwood
 #     (fraction of treeG allocated to wood). Written at the end of the year BEFORE mortality and reproduction;
@@ -72,7 +72,9 @@
 #     then kill_lowdensity_cohorts), so density * deathrate is wrong when a cohort is hit twice: dead stems are
 #     computed as c_deadtrees / (C per tree), which is exact. The mortality mechanisms (method_mortality = "dbh":
 #     background + size-dependent canopy and understory mortality; kill_lowdensity_cohorts) cannot be separated
-#     from the outputs, so cmort and stemmort are totals.
+#     from the outputs, so cmort and stemmort of the cohorts are totals. In D2 and D3, cmort and stemmort also include
+#     the trees removed by the land-use transitions (by their DBH before the transition; R/postprocess_output_LULUC.R),
+#     and the parts are exported as <var>_natural (cohorts) and <var>_harvest, <var>_clearing (D2), <var>_clearcut (D3).
 #   - Recruitment: after mortality, mature canopy cohorts (cohort_can_reproduce()) turn their seeds into seedlings
 #     with a fraction f_initialBSW of their C as sapwood (output_annual_tile$Seedling_C). The seedlings' NPPwood
 #     is reset before it is reported, so their wood is added here (recruitC). Seedling DBH from the allometry
@@ -139,6 +141,9 @@ postprocess_output_for_AI4PEX_DBEN <- function(res_biomee, drivers_biomee, years
       # "cturnleaf", "cturnfroots", "cturnother": not available, see TODO above
     )
   )
+  if ("output_luc_mortality" %in% names(res_biomee)) {
+    out$FLUXES <- add_luluc_mortality(out$FLUXES, res_biomee, site_meta, years)
+  }
   purrr::map(out, \(vars) purrr::map(vars, add_pft_names))
 }
 
@@ -233,7 +238,7 @@ tidy_biomee_cohorts <- function(res_biomee, site_meta, years){
       sizeclass_seedling = DBEN_bin_DBHcm(DBH_seedling))
 }
 
-# columns of output_annual_cohorts (rsofun 2527d2a; leafC_max and Aleaf_max since 350b548)
+# columns of output_annual_cohorts (rsofun aecdd9c; leafC_max and Aleaf_max since 350b548)
 biomee_cohort_columns <- c(
   "year", "cID", "PFT", "layer", "density", "flayer", "DBH", "dDBH", "height", "age", "BA", "dBA", "Acrown",
   "Aleaf", "NSC", "NSN", "seedC", "leafC", "rootC", "sapwoodC", "heartwoodC", "treeG", "fseed", "fleaf",
@@ -436,6 +441,45 @@ build_stemmort <- function(cohorts, site_years){          # 3 stemmort
   sum_by_sizeclass(cohorts, nstem_dead, site_years) |>
     DBEN_var("stemmort", "count ha-1 yr-1", "Stem number flux lost due to mortality by size class",
              paste("Trees killed at the end of the year.", DBEN_comment_mortality))}
+
+# D2, D3: cmort and stemmort are the totals of the mortality of the cohorts and of the trees removed by the LU
+# transitions (output_luc_mortality of luluc_forest_output()); both parts are also exported, with the same
+# dimensions and units: <var>_natural and <var>_<mechanism> (D2: harvest, clearing; D3: clearcut)
+add_luluc_mortality <- function(fluxes, res_biomee, site_meta, years) {
+  removals <- purrr::map2_dfr(res_biomee$output_luc_mortality, res_biomee$sitename,
+                              \(x, site) dplyr::mutate(dplyr::bind_rows(x, .id = "mechanism"), sitename = site)) |>
+    to_calendar_years(site_meta, years)
+  mechanisms <- c(harvest  = "wood harvest: primary forest harvested to secondary forest, and secondary forest harvest",
+                  clearing = "land clearing: primary and secondary forest converted to non-forest land",
+                  clearcut = "clear-cut on 1 January (per area cleared)")
+  mechanisms <- mechanisms[names(res_biomee$output_luc_mortality[[1]])]
+  comment_removals <- paste("Trees removed by the land-use transitions on 1 January, by their DBH immediately before",
+                            "(per unit area of the forest after the transitions, as all outputs).")
+  keys <- c("sitename", "year", "sizeclass")
+  for (var in c("cmort", "stemmort")) {
+    units     <- attr(fluxes[[var]], "units")
+    long_name <- attr(fluxes[[var]], "long_name")
+    natural   <- dplyr::rename(fluxes[[var]], value = dplyr::all_of(var))     # mortality of the cohorts
+    total     <- natural
+    fluxes[[paste0(var, "_natural")]] <- DBEN_var(natural, paste0(var, "_natural"), units,
+                                                  paste(long_name, "(without land-use transitions)"),
+                                                  attr(fluxes[[var]], "comment"))
+    for (m in names(mechanisms)) {
+      part <- dplyr::left_join(dplyr::select(natural, -value),
+                               dplyr::select(dplyr::filter(removals, mechanism == m), dplyr::all_of(keys), value = dplyr::all_of(var)),
+                               by = keys) |>
+        dplyr::mutate(value = dplyr::coalesce(value, 0))
+      total$value <- total$value + part$value
+      fluxes[[paste0(var, "_", m)]] <- DBEN_var(part, paste0(var, "_", m), units,
+                                                paste0(long_name, " (", mechanisms[[m]], ")"), comment_removals)
+    }
+    fluxes[[var]] <- DBEN_var(total, var, units, long_name,
+                              paste0("Total of the mortality of the cohorts (", var, "_natural) and of the trees removed by the ",
+                                     "land-use transitions (", paste0(var, "_", names(mechanisms), collapse = ", "), "). ",
+                                     comment_removals))
+  }
+  fluxes
+}
 
 build_gpp <- function(cohorts, site_years, pfts){         # 2 gpp
   sum_by_pft(cohorts, density / 1e4 * GPP / DBEN_secs_per_year, site_years, pfts) |>
