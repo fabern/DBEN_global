@@ -5,10 +5,23 @@
 # outputs (biomee_provenance()). Changing them needs no rebuild of the drivers. FLDCAP is set per gridcell from
 # the soil water capacity of Stocker et al. (2023) (params_soil_whc, data-raw/proc_whc_stocker.sh).
 # These are the parameters of D1; step 02 derives those of D1D3 and D2 from them.
-# Step 02 reruns every band whose outputs are older than this file (any edit of it, also of a comment, counts) or
-# than the whc file.
-# Do not edit it while step 02 runs: array tasks that start later would run with the new values (step 03 then
+# Step 02 reruns every band that ran with other parameter values, another whc file or another rsofun (comments of
+# this file, such as the log below, do not count).
+# Do not change values while step 02 runs: array tasks that start later would run with the new values (step 03 then
 # refuses to gather bands that ran with different parameters).
+
+#### Parameter tweaking log
+# Manual tweaking of the PFT parameters, checked with the transect test against ForC (analysis/02a_testrun_transect.R)
+# and with global simulations (step 02, maps of step 04).
+#   - After each change, run the transect: sbatch analysis/02a_testrun_transect.sh. The run gets the next run ID,
+#     <NNN>_<commit> (<commit>: git commit of this project, "-dirty" with uncommitted changes, which the run saves
+#     in git_diff.patch), and is compared with the previous run; outputs in data/outputs_biomeEP/transect/<run ID>/.
+#   - Log every transect run and global simulation below, the newest last: a heading line
+#       <run ID> (<date>, rsofun <commit>): <what changed, compared with which run>
+#     (global simulation: <sim> <commit> instead of the run ID), then at most 7 very concise bullet points on how
+#     the transect compares with ForC (summary.txt, forc.png), or how the global patterns look (maps of step 04).
+####
+
 
 params_biomee <- list()
 

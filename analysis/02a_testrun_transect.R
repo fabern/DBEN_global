@@ -6,15 +6,20 @@
 # compared with the observed stocks and fluxes of mature forests near the cells in the database ForC v4.0
 # (data-raw/proc_ForC.sh; without it, no comparison).
 #
+# The runs are numbered for the parameter tweaking log in R/params_biomeEP.R: each run gets the next run ID
+# <NNN>_<commit> (from 001_<commit>; <commit>: git commit of this project, "-dirty" with uncommitted changes, which
+# the run saves in git_diff.patch; the numbers are claimed in data/outputs_biomeEP/transect/.run_ids/).
+#
 # Usage, from the project root (renv), inside srun or with sbatch analysis/02a_testrun_transect.sh:
-#   Rscript analysis/02a_testrun_transect.R <label> [--ref <label>] [--summary-only]
-#   <label>         name of this run: outputs in data/outputs_biomeEP/transect/<label>/
-#   --ref <label>   compare with an earlier run (its res.rds), in the tables and figures
-#   --summary-only  only redo the tables and figures from the saved res.rds of <label>
+#   Rscript analysis/02a_testrun_transect.R [--ref <run>] [--summary-only <run>]
+#   --ref <run>     compare with this earlier run (its res.rds) in the tables and figures; default: the previous
+#                   run (the completed run with the highest number below that of this run); "none": no comparison
+#   --summary-only <run>  only redo the tables and figures of this run (from its res.rds)
+#   <run>: a run ID ("003_feb0eea"), its number ("3" or "003"), or the label of an older, unnumbered run
 # Environment: SLURM_CPUS_PER_TASK (cells in parallel; default 1), DIR_DRIVERS (D1 driver bands of step 01;
 #   default data/drivers_biomeEP/D1). The cells are read once from the bands and cached in
 #   data/outputs_biomeEP/transect/drivers_transect_D1.rds (read again when a band file is newer).
-# Outputs in data/outputs_biomeEP/transect/<label>/:
+# Outputs in data/outputs_biomeEP/transect/<run ID>/:
 #   summary.txt        the tables printed by this script: climate and soil, simulated state and fluxes (mean of
 #                      the last 10 years), comparison with --ref and with ForC, NaN check of the D-BEN outputs
 #   forc_comparison.csv  per cell and variable: simulated (and --ref) and observed (ForC: median, range, records,
@@ -25,6 +30,7 @@
 #   transect.png       per cell: plant C by PFT, GPP, soil C and NBP (--ref: totals of the reference as points)
 #   timeseries.png     per cell: plant C and soil C of the whole run, spin-up included (--ref: the reference in grey)
 #   res.rds            rsofun output (without daily output), with the provenance of the run (attribute)
+#   git_diff.patch     the uncommitted changes of this project (git diff HEAD), if any
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -38,20 +44,61 @@ source(here::here("R/postprocess_output_for_AI4PEX_DBEN.R"))  # D-BEN outputs, a
 
 # Settings ----
 args <- commandArgs(trailingOnly = TRUE)
-summary_only <- "--summary-only" %in% args
-args  <- setdiff(args, "--summary-only")
-i_ref <- match("--ref", args)
-ref   <- if (is.na(i_ref)) NA_character_ else args[i_ref + 1]
-if (!is.na(i_ref)) args <- args[-c(i_ref, i_ref + 1)]
-stopifnot(length(args) <= 1, is.na(i_ref) || !is.na(ref))
-label   <- if (length(args) == 1) args[1] else "test"
+opts <- c(ref = NA_character_, "summary-only" = NA_character_)
+while (length(args) > 0) {
+  if (length(args) < 2 || !sub("^--", "", args[1]) %in% names(opts)) {
+    stop("usage: Rscript analysis/02a_testrun_transect.R [--ref <run>] [--summary-only <run>]")
+  }
+  opts[[sub("^--", "", args[1])]] <- args[2]
+  args <- args[-(1:2)]
+}
+summary_only <- !is.na(opts[["summary-only"]])
 ncores  <- max(as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", 1)), 1)
 dir_drivers <- Sys.getenv("DIR_DRIVERS", here::here("data", "drivers_biomeEP", "D1"))
 dir_base    <- here::here("data", "outputs_biomeEP", "transect")
-dir_out     <- file.path(dir_base, label)
 file_cache  <- file.path(dir_base, "drivers_transect_D1.rds")
-dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
-if (!is.na(ref) && !file.exists(file.path(dir_base, ref, "res.rds"))) stop("no run '", ref, "' in ", dir_base)
+dir.create(dir_base, recursive = TRUE, showWarnings = FALSE)
+
+# Run IDs ----
+run_number <- \(run) suppressWarnings(as.integer(sub("^([0-9]{3})_.*$", "\\1", run)))   # NA: unnumbered run
+runs_done  <- \() {   # completed runs (with res.rds)
+  r <- list.dirs(dir_base, full.names = FALSE, recursive = FALSE)
+  r[file.exists(file.path(dir_base, r, "res.rds"))]
+}
+find_run <- \(x) {    # run ID, its number or the label of an older run -> its folder in dir_base
+  r <- runs_done()
+  r <- if (grepl("^[0-9]+$", x)) r[run_number(r) %in% as.integer(x)] else r[r == x]
+  if (length(r) != 1) stop("no completed run '", x, "' in ", dir_base)
+  r
+}
+if (summary_only) {
+  label <- find_run(opts[["summary-only"]])
+} else {
+  # the next number, claimed atomically (dir.create) in .run_ids, also against runs started at the same time
+  dir_ids <- file.path(dir_base, ".run_ids")
+  dir.create(dir_ids, showWarnings = FALSE)
+  n <- max(0L, run_number(list.dirs(dir_base, full.names = FALSE, recursive = FALSE)),
+           as.integer(list.files(dir_ids, pattern = "^[0-9]{3}$")), na.rm = TRUE)
+  repeat {
+    n <- n + 1L
+    if (dir.create(file.path(dir_ids, sprintf("%03d", n)), showWarnings = FALSE)) break
+  }
+  git   <- system2("git", c("-C", here::here(), "describe", "--always", "--dirty", "--abbrev=7", "--exclude", "'*'"),
+                   stdout = TRUE)
+  label <- sprintf("%03d_%s", n, git)
+}
+dir_out <- file.path(dir_base, label)
+dir.create(dir_out, showWarnings = FALSE)
+if (!summary_only && endsWith(label, "-dirty")) {
+  system2("git", c("-C", here::here(), "diff", "HEAD"), stdout = file.path(dir_out, "git_diff.patch"))
+}
+ref <- opts[["ref"]]
+if (is.na(ref)) {      # default: the previous run
+  prev <- Filter(\(r) isTRUE(run_number(r) < run_number(label)), runs_done())
+  ref  <- if (length(prev) > 0) prev[which.max(run_number(prev))] else NA_character_
+} else {
+  ref <- if (ref == "none") NA_character_ else find_run(ref)
+}
 
 # Moved to the cell of a ForC site (mature forest data within forc_radius_km, see "ForC" below; before: the cell of
 # the rsofun branch): Congo (23.75, 0.25), Borneo (114.25, 0.75), Miombo (28.25, -13.25), N_Australia
@@ -454,3 +501,5 @@ if (!is.null(forc) && nrow(forc_cmp) > 0) {
   ggsave(file.path(dir_out, "forc.png"), p_forc, width = 3200, height = 2000, units = "px")
 }
 message("outputs in ", dir_out)
+if (!summary_only) message("run ", label, if (!is.na(ref)) paste0(" (compared with ", ref, ")"),
+                           ": add an entry to the parameter tweaking log in R/params_biomeEP.R")

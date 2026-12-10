@@ -17,10 +17,11 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
 # 3a. optional, before a global run: test the setup (R/params_biomeEP.R, rsofun) on 25 cells across the biomes,
-# tables and figures in data/outputs_biomeEP/transect/<label>/ (--ref <label>: compare with an earlier test run),
-# compared with the mature forests nearby in the database ForC v4.0 (download once with data-raw/proc_ForC.sh)
+# compared with the mature forests nearby in the database ForC v4.0 (download once with data-raw/proc_ForC.sh) and
+# with the previous run (--ref <run>: another run); tables and figures in data/outputs_biomeEP/transect/<run ID>/,
+# run ID <NNN>_<commit>. Log each run in the parameter tweaking log of R/params_biomeEP.R.
 cd ~/GitHub/geco-bern/DBEN_global; bash data-raw/proc_ForC.sh
-cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh <label> [--ref <label>]
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh [--ref <run>]
 
 # 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
 # land-use setups, from the D1 drivers of step 3. (see "Land-use simulations D3 and D2" below)
@@ -161,8 +162,9 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    restrict to the benchmark cells (`cells = cells_benchmark`). Rebuild only after changing the forcing.
    **Parameters**: `params_siml`, `params_tile`, `params_species` (the PFTs), `init_cohort` and `init_soil` are
    defined in [`R/params_biomeEP.R`](R/params_biomeEP.R) and not stored in the driver files: step 02 adds them
-   (`set_params_biomee()`), reruns the bands whose outputs are older than this file, and stores them with each
-   output file (attribute `provenance`, with the rsofun and git commits). Step 03 refuses to gather bands that ran
+   (`set_params_biomee()`), reruns the bands that ran with other parameter values or rsofun (edits of comments do
+   not count), and stores them with each output file (attribute `provenance`, with the rsofun and git commits).
+   Step 03 refuses to gather bands that ran
    with different parameters or rsofun, and writes the commits into the netCDF attributes.
    **Soil water and water limitation** (rsofun c3525ce): GPP is reduced by the soil moisture stress of the P-model
    (`soilm_thetastar` = 144 mm, `soilm_betao` = 0, as the P-model of Stocker et al. 2020), and cohorts transpire.

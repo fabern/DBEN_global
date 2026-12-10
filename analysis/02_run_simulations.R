@@ -24,9 +24,9 @@
 # The parameters come from R/params_biomeEP.R (the driver files hold only forcing and location; parameters that
 # older driver files still hold are replaced). Each D-BEN output file records them, with the rsofun and git
 # commits (attribute "provenance", biomee_provenance()).
-# Bands whose D-BEN outputs are newer than their inputs (drivers, R/params_biomeEP.R; D2: also LUH2, CO2) are skipped,
-# so failed array tasks can simply be resubmitted. The rsofun version is not such an input: after changing it,
-# rerun with OVERWRITE=1.
+# Bands whose D-BEN outputs ran with the current parameter values, whc file and rsofun (their provenance; comments
+# in R/params_biomeEP.R, such as its parameter tweaking log, do not count) and are newer than their other inputs
+# (drivers, whc file; D2: also LUH2, CO2) are skipped, so failed array tasks can simply be resubmitted.
 #
 # Environment variables:
 #   SAVE_RAW=1   also store the raw rsofun output, with the daily output (~5 MB per cell, ~350 GB globally), and plot
@@ -128,8 +128,11 @@ if (!all(file.exists(inputs_extra))) {
 }
 if (settings$sim_type == "D2") df_co2 <- utils::read.table(settings$file_co2, col.names = c("year", "co2"))
 if (!file.exists(params_soil_whc$file)) stop("missing soil water capacity (FLDCAP), run data-raw/proc_whc_stocker.sh: ", params_soil_whc$file)
-inputs_extra <- c(here::here("R/params_biomeEP.R"), params_soil_whc$file, inputs_extra)
+inputs_extra <- c(params_soil_whc$file, inputs_extra)
 provenance   <- biomee_provenance()   # parameters, rsofun and git commits: stored with every output file
+# outputs that ran with the current parameter values, whc file and rsofun (as checked by step 03)
+same_run <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$soil_whc, provenance$soil_whc) &&
+  identical(p$rsofun, provenance$rsofun)
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
                 if (settings$pin_workers) "" else " (workers not pinned)",
@@ -185,7 +188,8 @@ for (b in seq_along(files_drivers)) {
   files_out <- file.path(settings$dirs_out, paste0("DBEN-output_biomeEP_", names(settings$forests), LON))
   file_raw  <- file.path(settings$dir_raw, paste0("results_biomeEP_", settings$sim, LON))
   t_inputs  <- max(file.mtime(c(file_drivers, inputs_extra)))
-  if (!settings$overwrite && all(file.exists(files_out)) && all(file.mtime(files_out) > t_inputs)) {
+  if (!settings$overwrite && all(file.exists(files_out)) && all(file.mtime(files_out) > t_inputs) &&
+      all(vapply(files_out, \(f) same_run(attr(readRDS(f), "provenance")), logical(1)))) {
     message("skipped (up to date): ", paste(basename(files_out), collapse = ", "))
     next
   }

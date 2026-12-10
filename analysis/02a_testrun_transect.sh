@@ -11,19 +11,20 @@
 #SBATCH --output=analysis/logs/log-slurm-02a_testrun_transect-%x_%j.out
 
 # Runs analysis/02a_testrun_transect.R: test run of the current setup (R/params_biomeEP.R, rsofun of renv.lock)
-# on a transect of 25 cells, with tables and figures in data/outputs_biomeEP/transect/<label>/.
+# on a transect of 25 cells, with tables and figures in data/outputs_biomeEP/transect/<run ID>/: the next run ID
+# <NNN>_<commit>, compared with the previous run (log the run in R/params_biomeEP.R).
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
-#         sbatch analysis/02a_testrun_transect.sh <label> [--ref <label>]     # --ref: compare with an earlier run
-#         bash analysis/02a_testrun_transect.sh <label> [--ref <label>]       # interactively (inside srun)
-#         DIR_DRIVERS=data/drivers_biomeEP_v0.1/D1 bash analysis/02a_testrun_transect.sh <label>   # other drivers
+#         sbatch analysis/02a_testrun_transect.sh [--ref <run>]     # --ref: compare with another run ("none": none)
+#         bash analysis/02a_testrun_transect.sh [--ref <run>]       # interactively (inside srun)
+#         bash analysis/02a_testrun_transect.sh --summary-only <run>   # redo the tables and figures of a run
+#         DIR_DRIVERS=data/drivers_biomeEP_v0.1/D1 bash analysis/02a_testrun_transect.sh   # other drivers
 
 set -euo pipefail
 
 echo "Started on: $(date '+%Y-%m-%d_%H-%M-%S')"
 echo "Hostname: $(hostname)"
 [[ -f renv.lock ]] || { echo "run from the project root (cd ~/GitHub/geco-bern/DBEN_global)" >&2; exit 1; }
-[[ $# -ge 1 ]] || { echo "give a label for the run as first argument" >&2; exit 1; }
 
 source analysis/load_modules_ubelix.sh
 
