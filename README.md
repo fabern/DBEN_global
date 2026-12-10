@@ -177,6 +177,9 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    (Sitch et al. 2003, Table 2; `tkmin_surv`, `tkmin_est`, `tkmax_est`, `gdd5min_est`), compared with 20-year
    running means of the coldest-month temperature and of GDD5 of the gridcell. A PFT is seeded and recruits only
    within its limits, and dies below `tkmin_surv`.
+   **Turnover of deciduous leaves** (rsofun 5a5e010, pinned: cb629cd): leaves of a deciduous cohort that have
+   stayed on longer than the leaf life span (`leafLS = c_LLS * LMA`) turn over at `1/leafLS` per year, as those
+   of evergreens; before, deciduous leaves that were never shed (always warm and wet) did not turn over.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,

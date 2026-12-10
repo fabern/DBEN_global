@@ -29,6 +29,13 @@
 #   - NPP and Rh too high nearly everywhere (NPP 1.3-2.8, Rh 1.3-2.9; Amazon NPP 0.97): CUE too high.
 #   - AGB: wet tropics 1.1-1.25, FIN 1.3, E_USA 1.6, SE_China 2.0, Canada 2.0, BCI 2.9, Miombo 3.6.
 #   - Soil C too high in temperate cells (E_USA 2.3, Spain 5.4, Bern 11.7); Yakutia bare (ForC: larch, AGB 5.2).
+# 002_a3faa4f (2026-12-10, rsofun 90126ba): tf_base 1 -> 1.5, compared with 001
+#   - ForC score 0.54 -> 0.39 (GPP 0.29, NPP 0.47, Rh 0.39, AGB/biomass 0.39).
+#   - GPP -0 to -3%; CUE (NPP/GPP) 0.55-0.64 -> 0.42-0.53; plant C -8 to -42% (California -64%), soil C -23 to -46%.
+#   - PFTs: TrD7 replaces TrE5 in Amazon, BCI, N_Australia (TrE5 stays in Congo, Borneo, Cerrado, Miombo).
+#   - Kazakh_steppe now bare (plant C 10.3 -> 0); other bare cells unchanged.
+#   - NPP still too high outside the wet tropics (E_USA 2.0, Bern 1.8, Canada 2.1, Miombo 2.2; Amazon 0.73).
+#   - AGB: wet tropics 0.84-1.12, Canada 1.15, E_USA 1.2, SE_China 1.4, BCI 2.7, Miombo 3.0.
 ####
 
 

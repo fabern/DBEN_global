@@ -61,7 +61,7 @@
 #
 # [ ] TODO: cturnleaf, cturnfroots, cturnother: needs annual leaf/root turnover per cohort in rsofun output
 #
-# How BiomeEP outputs map onto these variables (rsofun 90126ba, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
+# How BiomeEP outputs map onto these variables (rsofun cb629cd, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
 #   - output_annual_cohorts: one row per cohort and year. Pools per tree (kg C tree-1), density (tree ha-1),
 #     DBH (cm), height (m), BA, dBA, Acrown, Aleaf (m2 tree-1), GPP, NPP, treeG (kg C tree-1 yr-1), fwood
 #     (fraction of treeG allocated to wood). Written at the end of the year BEFORE mortality and reproduction;
@@ -233,7 +233,7 @@ tidy_biomee_cohorts <- function(res_biomee, site_meta, years){
       sizeclass_seedling = DBEN_bin_DBHcm(DBH_seedling))
 }
 
-# columns of output_annual_cohorts (rsofun 90126ba; leafC_max and Aleaf_max since 350b548)
+# columns of output_annual_cohorts (rsofun cb629cd; leafC_max and Aleaf_max since 350b548)
 biomee_cohort_columns <- c(
   "year", "cID", "PFT", "layer", "density", "flayer", "DBH", "dDBH", "height", "age", "BA", "dBA", "Acrown",
   "Aleaf", "NSC", "NSN", "seedC", "leafC", "rootC", "sapwoodC", "heartwoodC", "treeG", "fseed", "fleaf",
