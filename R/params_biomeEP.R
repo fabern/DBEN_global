@@ -43,7 +43,7 @@
 #   - BCI AGB 2.7 -> 2.3 of ForC, N_Australia plant C -19%; Congo, Borneo, Cerrado, Miombo unchanged.
 #   - Sahel vegetated: TrE5, plant C 1.5 (2.7 before the 1980s drought, 1.0 in 2000-2024), GPP 0.99.
 #   - Outside the tropics unchanged; Gobi, Kazakh_steppe, Yakutia, tundra still bare.
-# 004_098c4ac-dirty (2026-12-10, rsofun 2527d2a): species_recovery_years
+# 004_0f10054 (2026-12-10, rsofun 2527d2a): species_recovery_years
 #   5 (PFTs that died out are seeded again every 5 years, rsofun cc69f70a), vs. 003
 #   - ForC score 0.40 -> 0.40 (GPP 0.29, NPP 0.47, Rh 0.38, AGB/biomass 0.42); ForC cells change by at most 3%.
 #   - Vegetated again: Kazakh_steppe (TmE2, plant C 3.0, GPP 1.2), C_Australia (TmE2, TmD3; 0.8), Gobi (TmE2; 0.4).
