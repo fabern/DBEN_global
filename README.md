@@ -169,6 +169,10 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    ([`data-raw/proc_whc_stocker.sh`](data-raw/proc_whc_stocker.sh)): `FLDCAP = whc / 2000 mm`, at most 1 (75
    cells), cells without whc (2467 of 67420) from the nearest cell with one. `root_zeta` per PFT from the root
    profiles of Jackson et al. (1996). A newer whc file also makes step 02 rerun the bands.
+   **Bioclimatic limits** (rsofun 90126ba): each PFT has the limits of survival and establishment of LPJ
+   (Sitch et al. 2003, Table 3; `tkmin_surv`, `tkmin_est`, `tkmax_est`, `gdd5min_est`), compared with 20-year
+   running means of the coldest-month temperature and of GDD5 of the gridcell. A PFT is seeded and recruits only
+   within its limits, and dies below `tkmin_surv`.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,

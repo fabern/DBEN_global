@@ -73,7 +73,8 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
 #   PFT7_TrD  tropical broadleaf deciduous                                 (D-BEN BCI)
 #   PFT8_C3G  C3 grass                                                     (D-BEN BIA)
 #   PFT9_C4G  C4 grass                                                     (D-BEN BCI)
-# All PFTs are initialised in every gridcell (init_cohort) and compete. Scalars apply to all PFTs.
+# All PFTs are initialised in every gridcell (init_cohort) where their bioclimatic limits allow them to establish
+# (tkmin_surv, tkmin_est, tkmax_est, gdd5min_est below), and compete. Scalars apply to all PFTs.
 # Differences to the D-BEN runs (older rsofun):
 #   - tk_crit, tk_crit_on: D-BEN's tc_crit, tc_crit_on (deg C) converted to K. (D-BEN compared the deg C values
 #     with temperatures in K, so its deciduous PFTs never shed their leaves.)
@@ -195,6 +196,21 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # (Stocker et al., 2020): 0.6 * 240 mm and 0
   soilm_thetastar = 144,               # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
   soilm_betao     = 0,                 # soilm_betao:     GPP reduction factor at zero plant-available water (-)
+  # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
+  # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the
+  # first 20 simulation years): mean temperature of the coldest month (Tc) and growing degree days above 5 deg C
+  # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
+  # four limits.
+  #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
+  #   PFT3_TmD   BoS + TeBS (the only pioneer deciduous):     Tc <= 15.5 (TeBS), GDD5 >= 350 (BoS)
+  #   PFT4_TmD   TeBS:                                        Tc -17 to 15.5, GDD5 >= 1200
+  #   PFT5,6_TrE TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
+  #   PFT8_C3G   C3:                                          Tc <= 15.5
+  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
+  tkmin_surv    = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
+  tkmin_est     = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
+  tkmax_est     = c(22,     15.5,   15.5,   NA,     NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
+  gdd5min_est   = c(600,    350,    1200,   NA,     NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
 )
 
 ## init_cohort ----

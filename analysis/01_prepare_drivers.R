@@ -114,7 +114,7 @@
 
 
 # library(renv)
-# renv::install("geco-bern/rsofun@c3525ce2903c3514c13354ed581054cee5c5fc0d")   # branch DBEN_global (renv.lock)
+# renv::install("geco-bern/rsofun@90126bad414935e6d1fcf8daf1fae9c700436c37")   # branch DBEN_global_with_bioclimatic_limits (renv.lock)
 rm(list=ls())
 
 library(dplyr)
