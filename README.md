@@ -7,6 +7,8 @@
 # 1. Aggregate 6-hourly to daily inputs and aggregate land use types in LUH2: 
 cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_crujra_daily.sh 
 cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_luh2_DBEN.sh
+# and the soil water capacity (whc of Stocker et al. 2023, sets FLDCAP per gridcell):
+cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_whc_stocker.sh
 
 # 2. setup R environment
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
@@ -153,6 +155,13 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    (`set_params_biomee()`), reruns the bands whose outputs are older than this file, and stores them with each
    output file (attribute `provenance`, with the rsofun and git commits). Step 03 refuses to gather bands that ran
    with different parameters or rsofun, and writes the commits into the netCDF attributes.
+   **Soil water and water limitation** (rsofun c3525ce): GPP is reduced by the soil moisture stress of the P-model
+   (`soilm_thetastar` = 144 mm, `soilm_betao` = 0, as the P-model of Stocker et al. 2020), and cohorts transpire.
+   The 2 m soil of BiomeE holds `FLDCAP * 2000` mm (`WILTPT` = 0), with `FLDCAP` per gridcell from the rooting
+   zone water storage capacity of Stocker et al. (2023), `data/whc_stocker_2023/whc_stocker2023_0.5deg.nc`
+   ([`data-raw/proc_whc_stocker.sh`](data-raw/proc_whc_stocker.sh)): `FLDCAP = whc / 2000 mm`, at most 1 (75
+   cells), cells without whc (2467 of 67420) from the nearest cell with one. `root_zeta` per PFT from the root
+   profiles of Jackson et al. (1996). A newer whc file also makes step 02 rerun the bands.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,

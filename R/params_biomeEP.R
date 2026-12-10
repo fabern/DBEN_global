@@ -2,9 +2,11 @@
 # params_siml, params_tile, params_species (the PFTs), init_cohort, init_soil. Defined only here: the driver
 # files of step 01 (analysis/01_prepare_drivers.R) hold only the forcing and the location of each gridcell, and
 # step 02 (analysis/02_run_simulations.R) adds these parameters (set_params_biomee()) and stores them with its
-# outputs (biomee_provenance()). Changing them needs no rebuild of the drivers.
+# outputs (biomee_provenance()). Changing them needs no rebuild of the drivers. FLDCAP is set per gridcell from
+# the soil water capacity of Stocker et al. (2023) (params_soil_whc, data-raw/proc_whc_stocker.sh).
 # These are the parameters of D1; step 02 derives those of D1D3 and D2 from them.
-# Step 02 reruns every band whose outputs are older than this file (any edit of it, also of a comment, counts).
+# Step 02 reruns every band whose outputs are older than this file (any edit of it, also of a comment, counts) or
+# than the whc file.
 # Do not edit it while step 02 runs: array tasks that start later would run with the new values (step 03 then
 # refuses to gather bands that ran with different parameters).
 
@@ -38,8 +40,8 @@ params_biomee$params_siml <- list(                             # From documentat
 # paramstile    <- rsofun::biomee_gs_leuning_drivers$params_tile[[1]]    # TODO: define this for PROFOUND
 params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers:
   soiltype       = c(NA),   # NOTE: ***unused***: Integer indicating the type of soil: Sand = 1, LoamySand = 2, SandyLoam = 3, SiltLoam = 4, FrittedClay = 5, Loam = 6, Clay = 7.
-  FLDCAP         = c(1.0),  # NOTE: with pmodel only soil water (2 m soil: capacity (FLDCAP - WILTPT) * 2000 mm, soil evaporation, runoff; soil temperature, hence decomposition, depends on the water of layer 2) and the water limitation (soilm_thetastar, soilm_betao) # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
-  WILTPT         = c(0.0),  # NOTE: as FLDCAP; FLDCAP must be larger than WILTPT # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
+  FLDCAP         = c(NA),   # NOTE: per gridcell, from the whc of Stocker et al. (2023): set_params_biomee(), see "Soil water capacity per gridcell" below # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
+  WILTPT         = c(0.0),  # NOTE: 0: all soil water is plant-available, as the whc of Stocker et al. (2023) (FLDCAP must be larger than WILTPT) # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
   K1             = c(NA),   # NOTE: ***unused***: Fast soil C decomposition rate (year\eqn{^{-1}}).
   K2             = c(NA),   # NOTE: ***unused***: Slow soil C decomposition rate (year\eqn{^{-1}}).
   K_nitrogen     = c(NA),   # NOTE: ***unused***: Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
@@ -93,7 +95,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
   rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
   root_r        = 2.9E-4,              # root_r:    Radius of the fine roots, in m.
-  root_zeta     = NA,                  # NOTE: ***unused in pmodel*** except by the water limitation (soilm_thetastar, soilm_betao; then required) root_zeta: e-folding parameter of root vertical distribution, in m.
+  # root_zeta: used with pmodel only by the water limitation (soilm_thetastar, soilm_betao): root fractions of the
+  #   soil layers (0-0.05, 0.05-0.5, 0.5-2 m), which weight their water in the GPP stress and share the water of a
+  #   layer among the cohorts. Vertical root distribution of the biome of each PFT, Jackson et al. (1996, Oecologia
+  #   108, 389-411, cumulative root fraction 1 - beta^(depth in cm)): root_zeta = -1 / ln(beta) cm. Boreal forest
+  #   (beta 0.943, 0.17 m; TmE is Picea abies of D-BEN FIN; temperate conifer forest: 0.976, 0.41 m), temperate deciduous
+  #   forest (0.966), tropical evergreen (0.962) and deciduous forest (0.961), temperate grassland (0.943), tropical
+  #   grassland/savanna (0.972 NOTE: this includes trees). 95% of the roots are above 3 root_zeta
+  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
+  root_zeta     = c(0.41,   0.29,   0.29,   0.26,   0.26,   0.25,   0.17,   0.35),  # root_zeta: e-folding parameter of root vertical distribution, in m.
   Kw_root       = NA,                  # NOTE: ***unused in pmodel*** Kw_root:   Fine root water conductivity (mol m\eqn{^{-2}} s\eqn{^{-1}} MPa\eqn{^{-1}}).
   leaf_size     = NA,                  # NOTE: ***unused*** leaf_size: Characteristic leaf size.
   # Photosynthesis parameters
@@ -171,10 +181,12 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   kc_jmax       = 0.58,                # Paredes et al., 2025   # kc_jmax:     ...
   kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
   kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
-  # water limitation of the P-model (rsofun c3525ce): NA = off (no GPP reduction, no transpiration). Needs both,
-  # root_zeta, and FLDCAP/WILTPT (capacity (FLDCAP - WILTPT) * 2000 mm). P-model without BiomeE: 0.6 * 240 mm, 0
-  soilm_thetastar = NA,                # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
-  soilm_betao     = NA,                # soilm_betao:     GPP reduction factor at zero plant-available water (-)
+  # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
+  # stress function of the P-model (Stocker et al., 2020) of the plant-available water of the root zone (root_zeta)
+  # in mm, out of the capacity (FLDCAP - WILTPT) * 2000 mm (per gridcell, see below). As the P-model without BiomeE
+  # (Stocker et al., 2020): 0.6 * 240 mm and 0
+  soilm_thetastar = 144,               # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
+  soilm_betao     = 0,                 # soilm_betao:     GPP reduction factor at zero plant-available water (-)
 )
 
 ## init_cohort ----
@@ -198,18 +210,60 @@ params_biomee$init_soil <- tibble::tibble(                     # From documentat
   init_Nmineral    = 0.015,                                    # init_Nmineral    - Mineral nitrogen pool, in kg N m\eqn{^{-2}}.
   N_input          = 8e-04)                                    # N_input          - Annual nitrogen input to soil N pool, in kg N m\eqn{^{-2}} year\eqn{^{-1}}.
 
-# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun)
+## Soil water capacity per gridcell ----
+# The soil of BiomeE is 2 m deep (layers of 0.05, 0.45 and 1.5 m) and holds (FLDCAP - WILTPT) * 2000 mm of
+# plant-available water. With WILTPT = 0: FLDCAP = whc / 2000 mm, at most FLDCAP_max, from the rooting zone water
+# storage capacity whc of Stocker et al. (2023, Nat. Geosci. 16, 250-256), aggregated to 0.5 deg by
+# data-raw/proc_whc_stocker.sh (mean of the 0.05 deg values). Median whc 211 mm (FLDCAP 0.105); 75 of the 67420
+# cells of the drivers have whc > 2000 mm (after filling). Gridcells without whc (2467 cells: deserts, Arctic, coasts,
+# gaps) take the whc of the nearest cell with one.
+params_soil_whc <- list(
+  file       = here::here("data", "whc_stocker_2023", "whc_stocker2023_0.5deg.nc"),
+  var        = "whc",
+  depth_mm   = 2000,      # soil depth of BiomeE (sum of the layer thicknesses), mm
+  FLDCAP_max = 1.0)
+
+# whc (mm) of gridcells at (lon, lat), the centres of cells of the 0.5 deg grid of params_soil_whc$file; cells
+# without a value take that of the nearest cell with one (great-circle distance)
+whc_of_cells <- function(lon, lat, file = params_soil_whc$file, var = params_soil_whc$var){
+  if (!file.exists(file)) stop("missing ", file, ": run data-raw/proc_whc_stocker.sh")
+  nc <- ncdf4::nc_open(file); on.exit(ncdf4::nc_close(nc))
+  glon <- as.vector(ncdf4::ncvar_get(nc, "lon")); glat <- as.vector(ncdf4::ncvar_get(nc, "lat"))
+  x    <- ncdf4::ncvar_get(nc, var)                                   # [lon, lat]
+  i <- match(round(lon, 3), round(glon, 3)); j <- match(round(lat, 3), round(glat, 3))
+  if (anyNA(i) || anyNA(j)) stop("gridcells not on the grid of ", file, ": ",
+                                  paste(utils::head(paste(lon, lat)[is.na(i) | is.na(j)], 5), collapse = ", "))
+  whc <- x[cbind(i, j)]
+  if (anyNA(whc)) {
+    ok   <- which(!is.na(x), arr.ind = TRUE)
+    vlon <- glon[ok[, 1]] * pi / 180; vlat <- glat[ok[, 2]] * pi / 180; vx <- x[ok]
+    for (k in which(is.na(whc))) {
+      cosd   <- sin(lat[k] * pi / 180) * sin(vlat) + cos(lat[k] * pi / 180) * cos(vlat) * cos(vlon - lon[k] * pi / 180)
+      whc[k] <- vx[which.max(cosd)]                                  # largest cosine = smallest distance
+    }
+  }
+  whc
+}
+
+# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun), and
+# FLDCAP per gridcell (from site_info$lon, $lat)
 set_params_biomee <- function(drivers){
   for (nm in names(params_biomee)) drivers[[nm]] <- rep(list(tibble::as_tibble(params_biomee[[nm]])), nrow(drivers))
+  whc    <- whc_of_cells(purrr::map_dbl(drivers$site_info, "lon"), purrr::map_dbl(drivers$site_info, "lat"))
+  FLDCAP <- pmin(whc / params_soil_whc$depth_mm + params_biomee$params_tile$WILTPT, params_soil_whc$FLDCAP_max)
+  drivers$params_tile <- purrr::map2(drivers$params_tile, FLDCAP, \(p, f) dplyr::mutate(p, FLDCAP = f))
   dplyr::relocate(drivers, dplyr::any_of(c("sitename", "site_info", names(params_biomee), "forcing")))
 }
 
 # What a run of step 02 used, stored with its D-BEN outputs (attribute "provenance"): these parameters, the
-# rsofun commit, and the commit of this project ("-dirty": with uncommitted changes; NA: git not available)
+# whc file of FLDCAP (with its MD5 sum), the rsofun commit, and the commit of this project ("-dirty": with
+# uncommitted changes; NA: git not available)
 biomee_provenance <- function(){
   desc <- utils::packageDescription("rsofun")
   git  <- tryCatch(system2("git", c("-C", here::here(), "describe", "--always", "--dirty", "--abbrev=12"),
                            stdout = TRUE, stderr = FALSE),
                    error = \(e) NA_character_, warning = \(w) NA_character_)
-  list(params_biomee = params_biomee, rsofun = desc$RemoteSha %||% desc$Version, git = git[1])
+  whc  <- c(file = basename(params_soil_whc$file), params_soil_whc[names(params_soil_whc) != "file"],
+            md5 = unname(tools::md5sum(params_soil_whc$file)))
+  list(params_biomee = params_biomee, soil_whc = whc, rsofun = desc$RemoteSha %||% desc$Version, git = git[1])
 }

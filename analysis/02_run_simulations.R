@@ -127,7 +127,8 @@ if (!all(file.exists(inputs_extra))) {
   stop("missing LUH2 or CO2 input, run data-raw/proc_luh2_DBEN.sh: ", paste(inputs_extra[!file.exists(inputs_extra)], collapse = " "))
 }
 if (settings$sim_type == "D2") df_co2 <- utils::read.table(settings$file_co2, col.names = c("year", "co2"))
-inputs_extra <- c(here::here("R/params_biomeEP.R"), inputs_extra)
+if (!file.exists(params_soil_whc$file)) stop("missing soil water capacity (FLDCAP), run data-raw/proc_whc_stocker.sh: ", params_soil_whc$file)
+inputs_extra <- c(here::here("R/params_biomeEP.R"), params_soil_whc$file, inputs_extra)
 provenance   <- biomee_provenance()   # parameters, rsofun and git commits: stored with every output file
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,

@@ -41,10 +41,11 @@ message(sprintf("%s: %i band files in %s", settings$sim, length(files), settings
 
 # variables, their dimensions and attributes, from the first band file
 template <- readRDS(files[1])
-# parameters and rsofun commit of the run (step 02, biomee_provenance()): all bands must have the same
-# (checked below); NULL for outputs of older versions of step 02
+# parameters, whc file (FLDCAP) and rsofun commit of the run (step 02, biomee_provenance()): all bands must have
+# the same (checked below); NULL for outputs of older versions of step 02
 provenance <- attr(template, "provenance")
-same_run   <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$rsofun, provenance$rsofun)
+same_run   <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$soil_whc, provenance$soil_whc) &&
+  identical(p$rsofun, provenance$rsofun)
 commits    <- character(0)   # git commits of this project that the bands ran with
 vars_template <- c(template$POOLS, template$FLUXES)
 var_info <- tibble::tibble(
@@ -174,7 +175,7 @@ n_cells     <- 0L
 for (file in files) {
   out  <- readRDS(file)
   if (!same_run(attr(out, "provenance"))) {
-    stop("band ran with other parameters (R/params_biomeEP.R) or another rsofun than ", basename(files[1]), ": ",
+    stop("band ran with other parameters (R/params_biomeEP.R, whc file) or another rsofun than ", basename(files[1]), ": ",
          basename(file), ". Rerun step 02 for the bands of the older run (OVERWRITE=1)")
   }
   commits <- union(commits, attr(out, "provenance")$git %||% NA_character_)
