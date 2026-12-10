@@ -20,6 +20,15 @@
 #       <run ID> (<date>, rsofun <commit>): <what changed, compared with which run>
 #     (global simulation: <sim> <commit> instead of the run ID), then at most 7 very concise bullet points on how
 #     the transect compares with ForC (summary.txt, forc.png), or how the global patterns look (maps of step 04).
+#   ForC score: mean |ln(sim/obs)| over the 31 ForC medians of GPP, NPP, Rh, AGB and biomass (no soil C, no Yakutia).
+#
+# 001_5877f39 (2026-12-10, rsofun 90126ba): setup of 5877f39 (6 PFTs, LMA of Weng et al. 2022, tf_base 1); first run
+#   - ForC score 0.54 (GPP 0.29, NPP 0.61, Rh 0.60, AGB/biomass 0.59).
+#   - PFTs: TrE5 100% in all 7 tropical forest cells, TmE2 100% elsewhere; Sahel, deserts, Yakutia, tundra bare.
+#   - GPP low in the wet tropics (Amazon 0.64, Borneo 0.79), high in N_Australia 1.25, SE_China 1.30, Canada 1.45.
+#   - NPP and Rh too high nearly everywhere (NPP 1.3-2.8, Rh 1.3-2.9; Amazon NPP 0.97): CUE too high.
+#   - AGB: wet tropics 1.1-1.25, FIN 1.3, E_USA 1.6, SE_China 2.0, Canada 2.0, BCI 2.9, Miombo 3.6.
+#   - Soil C too high in temperate cells (E_USA 2.3, Spain 5.4, Bern 11.7); Yakutia bare (ForC: larch, AGB 5.2).
 ####
 
 
@@ -72,7 +81,7 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   retransN       = c(0),    # NOTE: neglect retranslocated N should not matter since N is assumed abundant. # retransN       - Retranslocation coefficient of nitrogen.
   f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
   f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
-  tf_base        = c(1))    # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix))
+  tf_base        = c(1.5))  # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix)) 1.5 since run 002 (tweaking log)
 
 ## params_species ----
 # PFTs of the D-BEN Phase 1 site simulations with BiomeE (https://github.com/geco-bern/DBEN, commit ec02eb8,
