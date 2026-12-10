@@ -59,9 +59,7 @@
 #    Ccroots by PFT (now cwood, cleaf, cfroot, cother by size class), Cleafloss, Csaploss, Cheartloss, Cfroots,
 #    Ccroots (now cturnleaf, cturnfroots, cturnother). GPP, NPP, NBP are now gpp, npp, nbp in kg C m-2 s-1.)
 #
-# [ ] TODO: write the netCDF files following the example files (dimension sizeclass, pft, time, lat, lon)
 # [ ] TODO: cturnleaf, cturnfroots, cturnother: needs annual leaf/root turnover per cohort in rsofun output
-# [ ] TODO: D2 (land use): select the forest LU tile and report per forest area, forest_frac from LU fractions
 #
 # How BiomeEP outputs map onto these variables (rsofun c3525ce, branch DBEN_global, src/*_biomee.mod.f90):
 #   - output_annual_cohorts: one row per cohort and year. Pools per tree (kg C tree-1), density (tree ha-1),

@@ -14,6 +14,7 @@
 #         Rscript analysis/04_plot_NetCDF.R D1 1901,1950,2000,2025 cveg,lai,gpp    # years and variables ("all")
 #         Rscript analysis/04_plot_NetCDF.R D1 1901,2025 all <dir_in> [<dir_out>]  # other input/output directories,
 #                                                       # e.g. <dir_in> = data/outputs_biomeEP_v0.1/NetCDF/D1
+#                                                       # (or its parent .../NetCDF, then <sim> is appended)
 #         sbatch analysis/04_plot_NetCDF.sh D1 [<years> [<variables>]]
 # <dir_out> defaults to the directory NetCDF_plots/<sim> next to NetCDF/, i.e. data/outputs_biomeEP/NetCDF_plots/<sim>.
 
@@ -33,7 +34,11 @@ settings <- list(
   q_max      = 0.99,          # colour scales capped at this quantile of the values of a figure
   secs_year  = 365 * 86400    # fluxes per second -> per year (365-day calendar)
 )
-settings$dir_in  <- arg(4, file.path("data/outputs_biomeEP/NetCDF", settings$sim))
+settings$dir_in  <- sub("/+$", "", arg(4, file.path("data/outputs_biomeEP/NetCDF", settings$sim)))
+# <dir_in> may also be the NetCDF directory of all simulations (step 03 writes to NetCDF/<sim>)
+if (basename(settings$dir_in) != settings$sim && dir.exists(file.path(settings$dir_in, settings$sim))) {
+  settings$dir_in <- file.path(settings$dir_in, settings$sim)
+}
 settings$dir_out <- arg(5, file.path(dirname(dirname(settings$dir_in)), "NetCDF_plots", basename(settings$dir_in)))
 if (anyNA(settings$years)) stop("years must be integers separated by commas, e.g. 1901,1950,2000,2025")
 
