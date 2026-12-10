@@ -66,13 +66,19 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
 # analysis/01_DBEN_biomee_{FIN,BIA,BCI}.R), named by the PFT types of BiomeESS (TmE, TmD, TrE, TrD, C3G, C4G)
 # and numbered by their D-BEN PFT (the C4 grass, PFT8 at BCI, is renumbered to 9):
 #   PFT2_TmE  Picea abies, shade-tolerant needleleaf evergreen             (D-BEN FIN)
-#   PFT3_TmD  Betula pendula, shade-intolerant broadleaf deciduous         (D-BEN BIA)
-#   PFT4_TmD  Carpinus betulus/Tilia cordata, shade-tolerant deciduous     (D-BEN BIA)
-#   PFT5_TrE  tropical broadleaf evergreen, shade-intolerant               (D-BEN BCI)
-#   PFT6_TrE  tropical broadleaf evergreen, shade-tolerant                 (D-BEN BCI)
+#   PFT3_TmD  broadleaf deciduous                                          (D-BEN BIA, mix of shade-tolerant and -intolerant)
+#   PFT5_TrE  tropical broadleaf evergreen                                 (D-BEN BCI, mix of shade-tolerant and -intolerant)
 #   PFT7_TrD  tropical broadleaf deciduous                                 (D-BEN BCI)
 #   PFT8_C3G  C3 grass                                                     (D-BEN BIA)
 #   PFT9_C4G  C4 grass                                                     (D-BEN BCI)
+# D-BEN's pairs of a shade-intolerant and a shade-tolerant PFT are merged: with the P-model, leaf N (LNbase) does
+# not set the photosynthetic capacity as in D-BEN (Vmax), so the shade-intolerant PFT lost its faster growth in
+# full light.
+#   PFT3_TmD: D-BEN PFT3_TmD (Betula pendula) and PFT4_TmD (Carpinus betulus/Tilia cordata). The values of PFT4_TmD
+#     (mortrate_d_c 0.02, rho_wood 350, LNbase 0.7e-3; PFT3_TmD: 0.03, 320, 0.8e-3), the climatic range of PFT3_TmD
+#     (which includes that of PFT4_TmD: Tc -17 to 15.5, GDD5 >= 1200).
+#   PFT5_TrE: D-BEN PFT5_TrE and PFT6_TrE. The values of PFT6_TrE (mortrate_d_c 0.02, LNbase 0.6e-3; PFT5_TrE:
+#     0.04, 0.8e-3), except LAI_light 3.8 of PFT5_TrE (PFT6_TrE: 4.0).
 # All PFTs are initialised in every gridcell (init_cohort) where their bioclimatic limits allow them to establish
 # (tkmin_surv, tkmin_est, tkmax_est, gdd5min_est below), and compete. Scalars apply to all PFTs.
 # Differences to the D-BEN runs (older rsofun):
@@ -88,13 +94,13 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
 #     kphio_par_a, kphio_par_b, rd_to_vcmax of the previous DBEN_global setup (see below)
 #   - kept from the previous DBEN_global setup: A_mort, B_mort, and parameters that are unused (NA).
 params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers and ?rsofun::biomee_p_model_drivers:
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  species       = c("PFT2_TmE", "PFT3_TmD", "PFT4_TmD", "PFT5_TrE", "PFT6_TrE", "PFT7_TrD", "PFT8_C3G", "PFT9_C4G"), # NOTE: ensure this ordering is kept everywhere
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  species       = c("PFT2_TmE", "PFT3_TmD", "PFT5_TrE", "PFT7_TrD", "PFT8_C3G", "PFT9_C4G"), # NOTE: ensure this ordering is kept everywhere
 
   # Plant type:
-  lifeform      = c(1,      1,      1,      1,      1,      1,      0,      0),     # lifeform:  Integer set to 0 for grasses and 1 for trees.
-  phenotype     = c(1,      0,      0,      1,      1,      0,      0,      0),     # phenotype: Integer set to 0 for deciduous and 1 for evergreen.
-  pt            = c(0,      0,      0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4 (NOTE: no effect with pmodel)
+  lifeform      = c(1,      1,      1,      1,      0,      0),     # lifeform:  Integer set to 0 for grasses and 1 for trees.
+  phenotype     = c(1,      0,      1,      0,      0,      0),     # phenotype: Integer set to 0 for deciduous and 1 for evergreen.
+  pt            = c(0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4 (NOTE: no effect with pmodel)
   # Root parameters
   alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
   rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
@@ -106,8 +112,8 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   #   (beta 0.943, 0.17 m; TmE is Picea abies of D-BEN FIN; temperate conifer forest: 0.976, 0.41 m), temperate deciduous
   #   forest (0.966), tropical evergreen (0.962) and deciduous forest (0.961), temperate grassland (0.943), tropical
   #   grassland/savanna (0.972 NOTE: this includes trees). 95% of the roots are above 3 root_zeta
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  root_zeta     = c(0.41,   0.29,   0.29,   0.26,   0.26,   0.25,   0.17,   0.35),  # root_zeta: e-folding parameter of root vertical distribution, in m.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  root_zeta     = c(0.41,   0.29,   0.26,   0.25,   0.17,   0.35),  # root_zeta: e-folding parameter of root vertical distribution, in m.
   Kw_root       = NA,                  # NOTE: ***unused in pmodel*** Kw_root:   Fine root water conductivity (mol m\eqn{^{-2}} s\eqn{^{-1}} MPa\eqn{^{-1}}).
   leaf_size     = NA,                  # NOTE: ***unused*** leaf_size: Characteristic leaf size.
   # Photosynthesis parameters
@@ -120,10 +126,10 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   gamma_LN      = 70.5,                # NOTE: ***unused in pmodel*** gamma_LN:      Leaf respiration coefficient per unit N.
   gamma_SW      = 0.08,                # gamma_SW:      Sapwood respiration rate, in kg C m\eqn{^{-2}} year\eqn{^{-1}}.
   gamma_FR      = 12.0,                # gamma_FR:      Fine root respiration rate, kg C kg C\eqn{^{-1}} year\eqn{^{-1}}.
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  tk_crit       = c(NA,     15,     15,     NA,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
-  tk_crit_on    = c(NA,     12,     12,     NA,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
-  gdd_crit      = c(NA,     120,    120,    NA,     NA,     120,    80,     80),    # NOTE ***unused*** if evergreen gdd_crit:      Critical value of GDD5 for turning ON growth season.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  tk_crit       = c(NA,     15,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
+  tk_crit_on    = c(NA,     12,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
+  gdd_crit      = c(NA,     120,    NA,     120,    80,     80),    # NOTE ***unused*** if evergreen gdd_crit:      Critical value of GDD5 for turning ON growth season.
   betaON        = NA,                  # NOTE: ***unused*** betaON  # betaON:        Critical soil moisture for phenology onset.
   betaOFF       = NA,                  # NOTE: ***unused*** betaOFF # betaOFF:       Critical soil moisture for phenology offset.
   # Allometry parameters (D-BEN: the same for all PFTs)
@@ -134,12 +140,12 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   alphaBM       = NA,                  # NOTE: ***unused*** alphaBM      # alphaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), in kg C m\eqn{^{-thetaBM}}.
   thetaBM       = 2.5,                 # NOTE: = 2 + thetaHT    # thetaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), unitless.
   # Reproduction parameters
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  seedlingsize  = c(0.05,   0.05,   0.05,   0.05,   0.05,   0.05,   0.01,   0.02),  # seedlingsize Initial size of seedlings, in kg C per individual.
-  maturalage    = c(5,      5,      5,      5,      5,      5,      0,      0),     # maturalage  Age at which trees can reproduce (years).
-  v_seed        = c(0.1,    0.1,    0.1,    0.1,    0.1,    0.1,    0.1,    0.3),   # v_seed      Fraction of G_SF to G_F.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  seedlingsize  = c(0.05,   0.05,   0.05,   0.05,   0.01,   0.02),  # seedlingsize Initial size of seedlings, in kg C per individual.
+  maturalage    = c(5,      5,      5,      5,      0,      0),     # maturalage  Age at which trees can reproduce (years).
+  v_seed        = c(0.1,    0.1,    0.1,    0.1,    0.1,    0.3),   # v_seed      Fraction of G_SF to G_F.
   # Mortality parameters
-  mortrate_d_c  = c(0.01,   0.03,   0.02,   0.04,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
+  mortrate_d_c  = c(0.01,   0.02,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
   mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
   A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
@@ -149,20 +155,19 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
   # four limits.
   #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
-  #   PFT3_TmD   BoBS + TeBS (the only pioneer deciduous):    Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
-  #   PFT4_TmD   TeBS:                                        Tc -17 to 15.5, GDD5 >= 1200
-  #   PFT5,6_TrE TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
+  #   PFT3_TmD   BoBS + TeBS (the only temperate deciduous):  Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
+  #   PFT5_TrE   TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
   #   PFT8_C3G   C3:                                          Tc <= 15.5
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  tkmin_surv    = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
-  tkmin_est     = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
-  tkmax_est     = c(22,     15.5,   15.5,   NA,     NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
-  gdd5min_est   = c(600,    350,    1200,   NA,     NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  tkmin_surv    = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
+  tkmin_est     = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
+  tkmax_est     = c(22,     15.5,   NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
+  gdd5min_est   = c(600,    350,    NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
   # Leaf parameters
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  LMA           = c(0.14,   0.025,  0.025,  0.07,   0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
-  LAI_light     = c(3.5,    3.2,    3.2,    3.8,    4.0,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
-  rho_wood      = c(300,    320,    350,    300,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  LMA           = c(0.14,   0.025,  0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
+  LAI_light     = c(3.5,    3.2,    3.8,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
+  rho_wood      = c(300,    350,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
       # NOTE: improvement could use PFT specificatioin: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
       # NOTE: improvement could use PFT specificatioin:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
       # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal evergreen needleleaf",   1,          1,         0,   0.14,   4.8,              300,      30,       273 + -80, 0,
@@ -174,7 +179,7 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
       # NOTE: improvement could use PFT specificatioin:   "Arid shrub",                              1,          0,         0,   0.03,   3.0,              360,      20,       273 +  15, 0.1,
       # NOTE: improvement could use PFT specificatioin:   "C3 grass",                                0,          0,         0,   0.025,  2.5,              90,       10,       273 +  5,  0.2,
       # NOTE: improvement could use PFT specificatioin:   "C4 grass",                                0,          0,         1,   0.025)  2.5,              90,       10,       273 +  5,  0.2,
-  LNbase        = c(0.5,    0.8,    0.7,    0.8,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
+  LNbase        = c(0.5,    0.7,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
   leafLS        = NA,                  # NOTE: ***unused*** leafLS:
   CNleafsupport = 80,                  # CNleafsupport: TODO
   taperfactor   = 0.75,                # taperfactor:

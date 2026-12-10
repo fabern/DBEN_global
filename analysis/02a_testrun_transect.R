@@ -206,6 +206,8 @@ summarise_run <- function(res) {
               leafwoodC = mean(leafwoodC), soilC = mean(soilC), LAI = mean(LAI), Transp = mean(Transp),
               Evap = mean(Evap), Runoff = mean(Runoff), .groups = "drop")
   max_cohorts <- cohorts |> count(sitename, year) |> group_by(sitename) |> summarise(max_cohorts = max(n))
+  # PFT names of this run (PFT: index in its params_species; a --ref run may have had other PFTs)
+  species <- attr(res, "provenance")$params_biomee$params_species$species %||% species
   pfts <- cohorts |>
     group_by(sitename) |>
     last10() |>
