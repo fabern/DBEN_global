@@ -2,7 +2,9 @@
 # simulation D1 with the parameters of R/params_biomeEP.R (as step 02: set_params_biomee(), FLDCAP per cell from
 # the whc of Stocker et al. 2023) and the rsofun of renv.lock, and the D-BEN postprocessing of step 02.
 # The cells (`transect_cells` below) are those of the transect test of the rsofun branch DBEN_global_biogeography
-# (analysis/DBEN_global_transect/transect_cells.csv).
+# (analysis/DBEN_global_transect/transect_cells.csv), 7 of them moved to the cells of ForC sites. The simulation is
+# compared with the observed stocks and fluxes of mature forests near the cells in the database ForC v4.0
+# (data-raw/proc_ForC.sh; without it, no comparison).
 #
 # Usage, from the project root (renv), inside srun or with sbatch analysis/02a_testrun_transect.sh:
 #   Rscript analysis/02a_testrun_transect.R <label> [--ref <label>] [--summary-only]
@@ -14,7 +16,10 @@
 #   data/outputs_biomeEP/transect/drivers_transect_D1.rds (read again when a band file is newer).
 # Outputs in data/outputs_biomeEP/transect/<label>/:
 #   summary.txt        the tables printed by this script: climate and soil, simulated state and fluxes (mean of
-#                      the last 10 years), comparison with --ref, NaN check of the D-BEN outputs
+#                      the last 10 years), comparison with --ref and with ForC, NaN check of the D-BEN outputs
+#   forc_comparison.csv  per cell and variable: simulated (and --ref) and observed (ForC: median, range, records,
+#                      sites, nearest km)
+#   forc.png           per variable and cell: simulated, and the median and range of the ForC records
 #   summary_cells.csv  per cell: climate 1991-2020 of the forcing, simulated state and fluxes (mean of the last 10 years)
 #   summary_pfts.csv   per cell and PFT: plant C (mean of the last 10 years)
 #   transect.png       per cell: plant C by PFT, GPP, soil C and NBP (--ref: totals of the reference as points)
@@ -48,15 +53,20 @@ file_cache  <- file.path(dir_base, "drivers_transect_D1.rds")
 dir.create(dir_out, recursive = TRUE, showWarnings = FALSE)
 if (!is.na(ref) && !file.exists(file.path(dir_base, ref, "res.rds"))) stop("no run '", ref, "' in ", dir_base)
 
+# Moved to the cell of a ForC site (mature forest data within forc_radius_km, see "ForC" below; before: the cell of
+# the rsofun branch): Congo (23.75, 0.25), Borneo (114.25, 0.75), Miombo (28.25, -13.25), N_Australia
+# (132.25, -14.25), SE_China (113.25, 26.25), E_USA (-84.25, 38.25), Canada_boreal (-105.25, 55.25). Kept: the
+# cells with ForC data nearby, the cells of the D-BEN sites (Bern, BIA, FIN, BCI: sites_ref of step 02) and the cells
+# without forest (ForC has no data there).
 transect_cells <- tibble::tribble(
   ~label,           ~biome,                  ~lon,    ~lat,
-  "Amazon",         "tropical rainforest",   -60.25,  -3.25,
-  "Congo",          "tropical rainforest",    23.75,   0.25,
-  "Borneo",         "tropical rainforest",   114.25,   0.75,
-  "BCI",            "tropical moist forest", -79.75,   9.25,
-  "Cerrado",        "savanna",               -47.75, -15.75,
-  "Miombo",         "savanna",                28.25, -13.25,
-  "N_Australia",    "savanna",               132.25, -14.25,
+  "Amazon",         "tropical rainforest",   -60.25,  -3.25,   # ForC: Manaus, ZF2/K34 (Cuieiras), km 64
+  "Congo",          "tropical rainforest",    28.75,   1.25,   # ForC: Ituri (Lenda, Edoro)
+  "Borneo",         "tropical rainforest",   114.25,   4.25,   # ForC: Lambir
+  "BCI",            "tropical moist forest", -79.75,   9.25,   # ForC: Barro Colorado Island
+  "Cerrado",        "savanna",               -47.75, -15.75,   # ForC: none (no savanna sites nearby)
+  "Miombo",         "savanna",                27.75, -11.25,   # ForC: Lubumbashi (miombo woodland)
+  "N_Australia",    "savanna",               131.25, -12.25,   # ForC: Howard Springs
   "Sahel",          "dry savanna",             2.25,  13.25,
   "Sahara",         "desert",                  5.25,  25.25,
   "Atacama",        "desert",                -70.25, -24.25,
@@ -66,13 +76,13 @@ transect_cells <- tibble::tribble(
   "Kansas",         "grassland",             -98.25,  38.75,
   "Spain",          "mediterranean",          -3.75,  40.25,
   "California",     "mediterranean",        -120.25,  37.25,
-  "SE_China",       "subtropical forest",    113.25,  26.25,
-  "E_USA",          "temperate forest",      -84.25,  38.25,
-  "Bern",           "temperate forest",        7.75,  46.75,
-  "BIA",            "temperate forest",       23.75,  52.75,
-  "FIN",            "boreal forest",          23.25,  62.25,
-  "Canada_boreal",  "boreal forest",        -105.25,  55.25,
-  "Yakutia",        "boreal forest",         129.75,  62.25,
+  "SE_China",       "subtropical forest",    112.75,  23.25,   # ForC: Dinghushan
+  "E_USA",          "temperate forest",      -83.25,  35.75,   # ForC: Great Smoky Mountains (old-growth cove forests)
+  "Bern",           "temperate forest",        7.75,  46.75,   # ForC: Laegern, Vordemwald, Beatenberg
+  "BIA",            "temperate forest",       23.75,  52.75,   # ForC: none (Bialowieza is not in ForC)
+  "FIN",            "boreal forest",          23.25,  62.25,   # ForC: Hyytiala, 75 km (aboveground biomass only)
+  "Canada_boreal",  "boreal forest",        -105.25,  53.75,   # ForC: Prince Albert (BOREAS SSA)
+  "Yakutia",        "boreal forest",         129.75,  62.25,   # ForC: Neleger, Kenkeme (larch)
   "Canada_tundra",  "tundra",               -100.25,  67.75,
   "Taymyr",         "tundra",                100.25,  72.25) |>
   mutate(sitename = sprintf("grid_LON_%+08.3f_LAT_%+08.3f", lon, lat))
@@ -118,6 +128,44 @@ climate <- drivers |>
                    whc = purrr::map_dbl(drivers$params_tile, "FLDCAP") * params_soil_whc$depth_mm),
             by = "sitename")
 
+# ForC: observed stocks and fluxes of mature forests near the cells ----
+# ForC v4.0 (data-raw/proc_ForC.sh), ForC_simplified.csv: records of stands that are mature (stand.age "999":
+# primary/old-growth/mature/intact, or >= 100 years), unmanaged (managed 0) and undisturbed (disturbed 0: no
+# disturbance since the establishment of the oldest cohort beyond grazing and low-severity natural events), within
+# forc_radius_km of the cell centre. Mg C ha-1 (yr-1) converted to kg C m-2 (yr-1). `model`: the simulated variable
+# it is compared with (mean of the last 10 years).
+file_forc      <- here::here("data", "ForC", "ForC_simplified.csv")
+forc_radius_km <- 100
+forc_vars <- tibble::tribble(
+  ~var,      ~pattern,         ~model,      ~note,
+  "GPP",     "^GPP$",          "GPP",       "",
+  "NPP",     "^NPP_[0-5]$",    "NPP",       "ForC NPP_0 to NPP_5: with different components",
+  "Rh",      "^R_het_soil$",   "Rh",        "ForC: soil heterotrophic respiration",
+  "AGB",     "^biomass_ag$",   "leafwoodC", "aboveground biomass; model: leaves and wood (BiomeE has no separate coarse roots)",
+  "biomass", "^biomass$",      "plantC",    "total biomass; model: plant C",
+  "soilC",   "^soil$",         "soilC",     "ForC: soil organic C, to different depths")
+gc_km <- \(lon1, lat1, lon2, lat2) {   # great-circle distance (km)
+  r <- pi / 180
+  6371 * acos(pmin(1, sin(lat1 * r) * sin(lat2 * r) + cos(lat1 * r) * cos(lat2 * r) * cos((lon2 - lon1) * r)))
+}
+forc_var_of <- \(variable.name) {   # ForC variable name -> forc_vars$var (NA: not compared)
+  u <- unique(variable.name)
+  v <- vapply(u, \(x) c(forc_vars$var[vapply(forc_vars$pattern, grepl, logical(1), x = x)], NA_character_)[1], character(1))
+  unname(v[match(variable.name, u)])
+}
+forc <- if (file.exists(file_forc)) {
+  readr::read_csv(file_forc, show_col_types = FALSE, guess_max = 1e5) |>
+    mutate(var = forc_var_of(variable.name)) |>
+    filter(!is.na(var), managed == 0, disturbed == 0,
+           stand.age == "999" | suppressWarnings(as.numeric(stand.age)) >= 100) |>
+    cross_join(select(transect_cells, sitename, label, cell_lon = lon, cell_lat = lat)) |>
+    mutate(km = gc_km(cell_lon, cell_lat, lon, lat), value = mean / 10) |>
+    filter(km <= forc_radius_km)
+} else {
+  message("no ForC data (", file_forc, "): run data-raw/proc_ForC.sh for the comparison with observations")
+  NULL
+}
+
 # Run ----
 if (summary_only) {
   res <- readRDS(file.path(dir_out, "res.rds"))
@@ -144,15 +192,19 @@ if (summary_only) {
 # Summaries: mean of the last 10 years ----
 summarise_run <- function(res) {
   last10 <- \(df) filter(df, year > max(year) - 10)
+  cohorts <- res |> select(sitename, output_annual_cohorts) |> unnest(output_annual_cohorts)
+  # leaves and wood (kg C m-2): the counterpart of the aboveground biomass of ForC
+  leafwood <- summarise(cohorts, leafwoodC = sum(density / 1e4 * (leafC + sapwoodC + heartwoodC)), .by = c(sitename, year))
   tile <- res |>
     select(sitename, output_annual_tile) |>
     unnest(output_annual_tile) |>
+    left_join(leafwood, by = c("sitename", "year")) |>
+    mutate(leafwoodC = coalesce(leafwoodC, 0)) |>
     group_by(sitename) |>
     last10() |>
     summarise(GPP = mean(GPP), NPP = mean(NPP), Rh = mean(Rh), NBP = mean(NPP - Rh), plantC = mean(plantC),
-              soilC = mean(soilC), LAI = mean(LAI), Transp = mean(Transp), Evap = mean(Evap), Runoff = mean(Runoff),
-              .groups = "drop")
-  cohorts <- res |> select(sitename, output_annual_cohorts) |> unnest(output_annual_cohorts)
+              leafwoodC = mean(leafwoodC), soilC = mean(soilC), LAI = mean(LAI), Transp = mean(Transp),
+              Evap = mean(Evap), Runoff = mean(Runoff), .groups = "drop")
   max_cohorts <- cohorts |> count(sitename, year) |> group_by(sitename) |> summarise(max_cohorts = max(n))
   pfts <- cohorts |>
     group_by(sitename) |>
@@ -186,6 +238,30 @@ write.csv(mutate(left_join(s$pfts, select(transect_cells, sitename, label), by =
 if (!is.na(ref)) {
   res_ref <- readRDS(file.path(dir_base, ref, "res.rds"))
   s_ref   <- summarise_run(res_ref)
+}
+
+# Comparison with ForC: per cell, the ForC sites; per cell and variable, simulated and observed
+if (!is.null(forc)) {
+  sim_of <- \(cells, sitename, model) purrr::map2_dbl(sitename, model, \(st, m) cells[[m]][match(st, cells$sitename)])
+  forc_sites <- forc |>
+    summarise(n_sites = n_distinct(sites.sitename), km = min(km), forc_MAT = median(mat, na.rm = TRUE),
+              forc_MAP = median(map, na.rm = TRUE),
+              sites = paste(head(names(sort(table(sites.sitename), decreasing = TRUE)), 3), collapse = "; "),
+              .by = sitename) |>
+    right_join(select(s$cells, sitename, label, MAT, MAP), by = "sitename") |>
+    arrange(match(sitename, transect_cells$sitename)) |>
+    relocate(label, MAT, MAP, .after = sitename)
+  forc_cmp <- forc |>
+    summarise(obs = median(value), obs_min = min(value), obs_max = max(value), n = n(),
+              n_sites = n_distinct(sites.sitename), km = min(km), .by = c(sitename, label, var)) |>
+    left_join(select(forc_vars, var, model), by = "var") |>
+    mutate(sim = sim_of(s$cells, sitename, model),
+           sim_ref = if (!is.na(ref)) sim_of(s_ref$cells, sitename, model) else NA_real_) |>
+    arrange(match(sitename, transect_cells$sitename), match(var, forc_vars$var))
+  write.csv(mutate(select(forc_cmp, -sitename), across(where(is.numeric), \(x) signif(x, 4))),
+            file.path(dir_out, "forc_comparison.csv"), row.names = FALSE)
+  # separated by "," or ";", except inside [...] (e.g. "[Cook-Patton database citation, in ForC format]")
+  forc_citations <- sort(unique(trimws(unlist(strsplit(forc$required.citations, "[,;](?![^\\[]*\\])", perl = TRUE)))))
 }
 
 # D-BEN outputs of step 02, from the D1 output (forest = all of the cell): NaN check
@@ -251,6 +327,30 @@ if (!is.na(ref)) {
     relocate(dGPP, .after = GPP) |>
     relocate(dplantC, .after = plantC)
   print(as.data.frame(cmp), row.names = FALSE, right = FALSE)
+  moved <- setdiff(transect_cells$sitename, res_ref$sitename)
+  if (length(moved) > 0) cat(sprintf("NOTE: cells not in '%s' (it ran other cells): %s\n", ref,
+                                     paste(transect_cells$label[match(moved, transect_cells$sitename)], collapse = ", ")))
+}
+
+if (!is.null(forc)) {
+  cat(sprintf(paste0("\nObservations: ForC v4.0 (https://doi.org/10.5281/zenodo.13647060), stands that are mature (old-growth or",
+                     " >= 100 years),\nunmanaged and undisturbed, within %i km of the cell centre: number of sites, nearest",
+                     " (km), their median MAT (deg C)\nand MAP (mm yr-1) next to those of the forcing, sites with the most records\n"),
+              as.integer(forc_radius_km)))
+  print(fmt(transmute(forc_sites, label, MAT, MAP, n_sites = coalesce(n_sites, 0L), km, forc_MAT, forc_MAP,
+                      sites = coalesce(sites, "-")),
+            c(MAT = 1, MAP = 0, km = 0, forc_MAT = 1, forc_MAP = 0)), row.names = FALSE, right = FALSE)
+  cat(sprintf("\nSimulated (mean of the last 10 years%s) and observed (ForC: median, range, records, sites), kg C m-2 (yr-1)\n",
+              if (!is.na(ref)) paste0("; '", ref, "' -> this run") else ""))
+  f2 <- \(x) formatC(x, format = "f", digits = 2)
+  print(as.data.frame(transmute(forc_cmp, label, variable = var,
+                                simulated = if (!is.na(ref)) paste(f2(sim_ref), "->", f2(sim)) else f2(sim),
+                                ForC = f2(obs), range = paste0("[", f2(obs_min), ", ", f2(obs_max), "]"),
+                                records = n, sites = n_sites, `sim/obs` = f2(sim / obs))),
+        row.names = FALSE, right = FALSE)
+  cat(paste0("  ", forc_vars$var, ": ", forc_vars$note)[forc_vars$note != ""], sep = "\n")
+  cat(strwrap(paste("Cite (ForC data use policy) the ForC version and the required.citations of these records:",
+                    paste(forc_citations, collapse = ", ")), width = 120, prefix = "  ", initial = ""), sep = "\n")
 }
 
 cat("\nD-BEN outputs (postprocessing of step 02, all years and cells): values, NaN/NA, range (height: NA for absent PFTs)\n")
@@ -294,6 +394,7 @@ ggsave(file.path(dir_out, "transect.png"), p, width = 4000, height = 2000, units
 
 series <- function(res, run) {
   res |>
+    filter(sitename %in% transect_cells$sitename) |>   # a reference may have run other cells
     select(sitename, output_annual_tile) |>
     unnest(output_annual_tile) |>
     select(sitename, year, `plant C` = plantC, `soil C` = soilC) |>
@@ -315,4 +416,39 @@ p_ts <- ggplot(ts, aes(x = year, y = C, color = pool, linetype = run, alpha = ru
                       substr(provenance$rsofun %||% "?", 1, 7), ", DBEN_global ", provenance$git %||% "?")) +
   theme_bw() + theme(legend.position = "bottom")
 ggsave(file.path(dir_out, "timeseries.png"), p_ts, width = 3600, height = 3000, units = "px")
+
+# simulated and observed (ForC), per variable and cell: the range of the ForC records (bar) and their median (tick),
+# the simulated value (point; --ref: circle)
+if (!is.null(forc) && nrow(forc_cmp) > 0) {
+  var_label <- c(GPP = "GPP (kg C m-2 yr-1)", NPP = "NPP (kg C m-2 yr-1)", Rh = "Rh (kg C m-2 yr-1)",
+                 AGB = "aboveground biomass (kg C m-2)", biomass = "biomass (kg C m-2)", soilC = "soil C (kg C m-2)")
+  d_forc <- mutate(forc_cmp, panel = factor(var_label[var], levels = var_label),
+                   cell = factor(label, levels = rev(transect_cells$label)))
+  series_lab <- c(obs = "ForC: median (bar: range)", sim = paste0("simulated: '", label, "'"),
+                  ref = if (!is.na(ref)) paste0("simulated: '", ref, "'"))
+  pts <- bind_rows(transmute(d_forc, panel, cell, value = obs, series = series_lab[["obs"]]),
+                   transmute(d_forc, panel, cell, value = sim, series = series_lab[["sim"]]),
+                   if (!is.na(ref)) transmute(d_forc, panel, cell, value = sim_ref, series = series_lab[["ref"]])) |>
+    filter(!is.na(value)) |>
+    mutate(series = factor(series, levels = series_lab))
+  p_forc <- ggplot(pts, aes(x = value, y = cell)) +
+    geom_linerange(data = d_forc, aes(xmin = obs_min, xmax = obs_max, y = cell), inherit.aes = FALSE,
+                   linewidth = 1.8, color = "grey82") +
+    geom_point(aes(shape = series, color = series, size = series)) +
+    scale_shape_manual(values = stats::setNames(c(124, 16, 1)[seq_along(series_lab)], series_lab)) +
+    scale_color_manual(values = stats::setNames(c("grey35", "grey5", "grey40")[seq_along(series_lab)], series_lab)) +
+    scale_size_manual(values = stats::setNames(c(4, 2.2, 2.4)[seq_along(series_lab)], series_lab)) +
+    expand_limits(x = 0) +
+    facet_wrap(~panel, scales = "free", ncol = 3) +
+    labs(x = NULL, y = NULL, shape = NULL, color = NULL, size = NULL,
+         title = sprintf("Transect '%s' and ForC v4.0: mature, unmanaged, undisturbed stands within %i km", label,
+                         as.integer(forc_radius_km)),
+         subtitle = paste0("simulated: mean of the last 10 years; rsofun ", substr(provenance$rsofun %||% "?", 1, 7),
+                           ", DBEN_global ", provenance$git %||% "?"),
+         caption = paste("Simulated aboveground biomass: leaves and wood (BiomeE has no separate coarse roots).",
+                         "ForC NPP: with different components; ForC soil C: to different depths.")) +
+    theme_bw() + theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_blank(),
+                       legend.position = "bottom")
+  ggsave(file.path(dir_out, "forc.png"), p_forc, width = 3200, height = 2000, units = "px")
+}
 message("outputs in ", dir_out)
