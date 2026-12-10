@@ -17,7 +17,7 @@
 #     <NNN>_<commit> (<commit>: git commit of this project, "-dirty" with uncommitted changes, which the run saves
 #     in git_diff.patch), and is compared with the previous run; outputs in data/outputs_biomeEP/transect/<run ID>/.
 #   - Log every transect run and global simulation below, the newest last: a heading line
-#       <run ID> (<date>, rsofun <commit>): <what changed, compared with which run>
+#       <run ID> (<date>, rsofun <commit>, <minutes> min on <cores> cores): <what changed, compared with which run>
 #     (global simulation: <sim> <commit> instead of the run ID), then at most 7 very concise bullet points on how
 #     the transect compares with the observations (summary.txt, forc.png, fdk.png), or how the global patterns look
 #     (maps of step 04).
@@ -28,28 +28,28 @@
 #     FluxDataKit GPP and ET of the matched weeks; ORNL NPP, and AGB of grassland and tundra), its parts per source
 #     and per biome group, and the PFT composition against FIA (TmE and TmD shares of the tree C, percentage points).
 #
-# 001_5877f39 (2026-12-10, rsofun 90126ba): setup of 5877f39 (6 PFTs, LMA of Weng et al. 2022, tf_base 1); first run
+# 001_5877f39 (2026-12-10, rsofun 90126ba, 0.9 min on 12 cores): setup of 5877f39 (6 PFTs, LMA of Weng et al. 2022, tf_base 1); first run
 #   - ForC score 0.54 (GPP 0.29, NPP 0.61, Rh 0.60, AGB/biomass 0.59).
 #   - PFTs: TrE5 100% in all 7 tropical forest cells, TmE2 100% elsewhere; Sahel, deserts, Yakutia, tundra bare.
 #   - GPP low in the wet tropics (Amazon 0.64, Borneo 0.79), high in N_Australia 1.25, SE_China 1.30, Canada 1.45.
 #   - NPP and Rh too high nearly everywhere (NPP 1.3-2.8, Rh 1.3-2.9; Amazon NPP 0.97): CUE too high.
 #   - AGB: wet tropics 1.1-1.25, FIN 1.3, E_USA 1.6, SE_China 2.0, Canada 2.0, BCI 2.9, Miombo 3.6.
 #   - Soil C too high in temperate cells (E_USA 2.3, Spain 5.4, Bern 11.7); Yakutia bare (ForC: larch, AGB 5.2).
-# 002_a3faa4f (2026-12-10, rsofun 90126ba): tf_base 1 -> 1.5, compared with 001
+# 002_a3faa4f (2026-12-10, rsofun 90126ba, 0.9 min on 12 cores): tf_base 1 -> 1.5, compared with 001
 #   - ForC score 0.54 -> 0.39 (GPP 0.29, NPP 0.47, Rh 0.39, AGB/biomass 0.39).
 #   - GPP -0 to -3%; CUE (NPP/GPP) 0.55-0.64 -> 0.42-0.53; plant C -8 to -42% (California -64%), soil C -23 to -46%.
 #   - PFTs: TrD7 replaces TrE5 in Amazon, BCI, N_Australia (TrE5 stays in Congo, Borneo, Cerrado, Miombo).
 #   - Kazakh_steppe now bare (plant C 10.3 -> 0); other bare cells unchanged.
 #   - NPP still too high outside the wet tropics (E_USA 2.0, Bern 1.8, Canada 2.1, Miombo 2.2; Amazon 0.73).
 #   - AGB: wet tropics 0.84-1.12, Canada 1.15, E_USA 1.2, SE_China 1.4, BCI 2.7, Miombo 3.0.
-# 003_098c4ac (2026-12-10, rsofun cb629cd): turnover of deciduous leaves older than leafLS (rsofun 5a5e010), vs. 002
+# 003_098c4ac (2026-12-10, rsofun cb629cd, 0.9 min on 12 cores): turnover of deciduous leaves older than leafLS (rsofun 5a5e010), vs. 002
 #   - ForC score 0.39 -> 0.40 (GPP 0.29, NPP 0.47, Rh 0.38, AGB/biomass 0.39 -> 0.42, from the Amazon).
 #   - PFTs: TrE5 again in Amazon, BCI, N_Australia (TrD7 won there only because its leaves never turned over).
 #   - Amazon plant C 19.7 -> 12.9 at the same GPP (end of spin-up 13.2 -> 7.3): AGB 0.72, biomass 0.55 of ForC.
 #   - BCI AGB 2.7 -> 2.3 of ForC, N_Australia plant C -19%; Congo, Borneo, Cerrado, Miombo unchanged.
 #   - Sahel vegetated: TrE5, plant C 1.5 (2.7 before the 1980s drought, 1.0 in 2000-2024), GPP 0.99.
 #   - Outside the tropics unchanged; Gobi, Kazakh_steppe, Yakutia, tundra still bare.
-# 004_0f10054 (2026-12-10, rsofun 2527d2a): species_recovery_years
+# 004_0f10054 (2026-12-10, rsofun 2527d2a, 0.9 min on 12 cores): species_recovery_years
 #   5 (PFTs that died out are seeded again every 5 years, rsofun cc69f70a), vs. 003
 #   - ForC score 0.40 -> 0.40 (GPP 0.29, NPP 0.47, Rh 0.38, AGB/biomass 0.42); ForC cells change by at most 3%.
 #   - Vegetated again: Kazakh_steppe (TmE2, plant C 3.0, GPP 1.2), C_Australia (TmE2, TmD3; 0.8), Gobi (TmE2; 0.4).
@@ -58,6 +58,18 @@
 #   - Sahara, Atacama, Yakutia, tundra: the seeded PFTs die within a few years (plant C 0.0).
 #   - Rerun with rsofun 2527d2a (231496f: initial tk_pheno no longer read past the end of init_soil): 
 #     In 003, this bug changed 9 cells (7 bare; plant C of California and SE_China the same to 3 decimals).
+# 005_bee0961 (2026-12-11, rsofun aecdd9c, 1.8 min on 12 cores): baseline of transect v2 (+25 cells: 19 FluxDataKit
+#   towers, 5 ORNL NPP areas, 4 FIA cells), no parameter change, vs. 004
+#   - First 25 cells identical to 004 (ForC score 0.40). Score over all observations 0.70 (n 102): ForC GPP 0.29,
+#     NPP 0.65, Rh 0.84, AGB 0.72; towers GPP 0.54 (median sim/obs 1.01), ET 0.70 (0.64); ORNL NPP 0.93.
+#   - Biomes: tropical 0.32, temperate 0.35, mediterranean 0.38, savanna 0.48, desert 0.52, grassland 0.99,
+#     boreal 1.33, tundra 2.15.
+#   - Temperate and boreal forest towers: GPP 0.86-1.15 of observed, seasonal cycle r 0.91-1.00, but ET only
+#     0.35-0.73 (Laegern 0.35, Hyytiala 0.45); Paracou ET 0.52. Niwot Ridge (subalpine) GPP 0.30, ET 0.19.
+#   - Grassland and Mediterranean towers are TmE forest: GPP Vaira Ranch 3.2x (no summer drought senescence),
+#     Kansas_KFS 1.8x, Puechabon 1.65x, Majadas 1.3x; Rio Mayo steppe plant C 7.5 (ORNL AGB 0.02).
+#   - Bare where vegetation is observed: Bonanza Creek (black spruce; ForC biomass 6.3), Imnavait, Toolik Lake.
+#   - FIA: TmE 100% in all temperate cells; FIA has 78% TmD in Vermont, 91% in West Virginia (47 points off).
 ####
 
 

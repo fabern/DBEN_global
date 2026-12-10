@@ -19,9 +19,9 @@
 #                   run (the completed run with the highest number below that of this run); "none": no comparison
 #   --summary-only <run>  only redo the tables and figures of this run (from its res.rds)
 #   <run>: a run ID ("003_feb0eea"), its number ("3" or "003"), or the label of an older, unnumbered run
-# Environment: SLURM_CPUS_PER_TASK (cells in parallel; default 1), DIR_DRIVERS (D1 driver bands of step 01;
-#   default data/drivers_biomeEP/D1). The cells are read once from the bands and cached in
-#   data/outputs_biomeEP/transect/drivers_transect_D1.rds (read again when a band file is newer).
+# Environment: SLURM_CPUS_PER_TASK (cells in parallel; default 1, so set it if the job has no --cpus-per-task),
+#   DIR_DRIVERS (D1 driver bands of step 01; default data/drivers_biomeEP/D1). The cells are read once from the
+#   bands and cached in data/outputs_biomeEP/transect/drivers_transect_D1.rds (read again when a band file is newer).
 # Outputs in data/outputs_biomeEP/transect/<run ID>/:
 #   summary.txt        the tables printed by this script: climate and soil, simulated state and fluxes (mean of
 #                      the last 10 years), comparison with --ref and with ForC, NaN check of the D-BEN outputs
@@ -299,8 +299,11 @@ if (!summary_only) {
                         if (inherits(res[failed][[1]], "try-error")) res[failed][[1]])
   res <- bind_rows(res)
   attr(res, "provenance") <- biomee_provenance()
+  # run time of the cells (wall clock) and cores, for summary.txt and the tweaking log
+  attr(res, "timing") <- list(minutes = as.numeric(difftime(Sys.time(), t0, units = "mins")), ncores = ncores,
+                              node = Sys.info()[["nodename"]])
   saveRDS(res, file.path(dir_out, "res.rds"))
-  message(sprintf("%i cells in %.1f min", nrow(res), as.numeric(difftime(Sys.time(), t0, units = "mins"))))
+  message(sprintf("%i cells in %.1f min", nrow(res), attr(res, "timing")$minutes))
 }
 
 # Summaries: mean of the last 10 years ----
@@ -438,6 +441,10 @@ options(width = 250)
 sink(file.path(dir_out, "summary.txt"), split = TRUE)
 cat(sprintf("Transect '%s': D1, %i cells; rsofun %s, DBEN_global %s\n", label, nrow(res),
             substr(provenance$rsofun %||% "?", 1, 7), provenance$git %||% "?"))
+timing <- attr(res, "timing")   # NULL: run before the timing was saved (runs up to 005)
+cat(if (is.null(timing)) "Run time: not recorded\n" else
+      sprintf("Run time: %.1f min on %i cores (%s), cells %.0f-%.0f s each\n", timing$minutes, as.integer(timing$ncores),
+              timing$node, min(res$elapsed_s), max(res$elapsed_s)))
 pb <- provenance$params_biomee %||% params_biomee   # parameters of the run (with --summary-only: not of the file)
 p  <- pb$params_species
 cat(sprintf("P-model: kphio %s, kphio_par_a %s, kphio_par_b %s, beta %s, kc_jmax %s; water: soilm_thetastar %s mm, soilm_betao %s\n",
