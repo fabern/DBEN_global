@@ -145,19 +145,7 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   # Leaf parameters
   #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  LMA           = c(0.14,   0.025,  0.025,  0.14,   0.14,   0.025,  0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
-      # TODO: improvement could use PFT: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
-      # TODO: improvement could use PFT:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
-      # TODO: improvement could use PFT:   "Tropical evergreen broadleaf",            1,          1,         0,   0.07,   4.8,              360,      30,       273 +  15, 0,
-      # TODO: improvement could use PFT:   "Temperate/boreal evergreen needleleaf",   1,          1,         0,   0.14,   4.8,              300,      30,       273 + -80, 0,
-      # TODO: improvement could use PFT:   "Temperate/boreal deciduous broadleaf",    1,          0,         0,   0.025,  4.5,              350,      30,       273 +  15, 0,
-      # TODO: improvement could use PFT:   "Tropical drought deciduous broadleaf",    1,          0,         0,   0.03,   4.5,              250,      30,       273 +  15, 0.2,
-      # TODO: improvement could use PFT:   "Boreal deciduous needleleaf",             1,          0,         0,   0.03,   4.0,              300,      30,       273 +  15, 0.0,
-      # TODO: improvement could use PFT:   "Cold shrub",                              1,          0,         0,   0.025,  3.0,              360,      20,       273 +  15, 0.1,
-      # TODO: improvement could use PFT:   "Arid shrub",                              1,          0,         0,   0.03,   3.0,              360,      20,       273 +  15, 0.1,
-      # TODO: improvement could use PFT:   "C3 grass",                                0,          0,         0,   0.025,  2.5,              90,       10,       273 +  5,  0.2,
-      # TODO: improvement could use PFT:   "C4 grass",                                0,          0,         1,   0.025)  2.5,              90,       10,       273 +  5,  0.2,
-  leafLS        = NA,                  # NOTE: ***unused*** leafLS:
+  LMA           = c(0.14,   0.025,  0.025,  0.07,   0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
   LNbase        = c(0.5,    0.8,    0.7,    0.8,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
   CNleafsupport = 80,                  # CNleafsupport: TODO
   rho_wood      = c(300,    320,    350,    300,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
