@@ -38,8 +38,8 @@ params_biomee$params_siml <- list(                             # From documentat
 # paramstile    <- rsofun::biomee_gs_leuning_drivers$params_tile[[1]]    # TODO: define this for PROFOUND
 params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers:
   soiltype       = c(NA),   # NOTE: ***unused***: Integer indicating the type of soil: Sand = 1, LoamySand = 2, SandyLoam = 3, SiltLoam = 4, FrittedClay = 5, Loam = 6, Clay = 7.
-  FLDCAP         = c(1.0),  # NOTE: ***unused*** with pmodel (just FLDCAP must be larger than WILTPT) # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
-  WILTPT         = c(0.0),  # NOTE: ***unused*** with pmodel (just FLDCAP must be larger than WILTPT) # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
+  FLDCAP         = c(1.0),  # NOTE: with pmodel only soil water (2 m soil: capacity (FLDCAP - WILTPT) * 2000 mm, soil evaporation, runoff; soil temperature, hence decomposition, depends on the water of layer 2) and the water limitation (soilm_thetastar, soilm_betao) # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
+  WILTPT         = c(0.0),  # NOTE: as FLDCAP; FLDCAP must be larger than WILTPT # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
   K1             = c(NA),   # NOTE: ***unused***: Fast soil C decomposition rate (year\eqn{^{-1}}).
   K2             = c(NA),   # NOTE: ***unused***: Slow soil C decomposition rate (year\eqn{^{-1}}).
   K_nitrogen     = c(NA),   # NOTE: ***unused***: Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
@@ -93,7 +93,7 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
   rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
   root_r        = 2.9E-4,              # root_r:    Radius of the fine roots, in m.
-  root_zeta     = NA,                  # NOTE: ***unused in pmodel*** root_zeta: e-folding parameter of root vertical distribution, in m.
+  root_zeta     = NA,                  # NOTE: ***unused in pmodel*** except by the water limitation (soilm_thetastar, soilm_betao; then required) root_zeta: e-folding parameter of root vertical distribution, in m.
   Kw_root       = NA,                  # NOTE: ***unused in pmodel*** Kw_root:   Fine root water conductivity (mol m\eqn{^{-2}} s\eqn{^{-1}} MPa\eqn{^{-1}}).
   leaf_size     = NA,                  # NOTE: ***unused*** leaf_size: Characteristic leaf size.
   # Photosynthesis parameters
@@ -171,6 +171,10 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   kc_jmax       = 0.58,                # Paredes et al., 2025   # kc_jmax:     ...
   kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
   kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
+  # water limitation of the P-model (rsofun c3525ce): NA = off (no GPP reduction, no transpiration). Needs both,
+  # root_zeta, and FLDCAP/WILTPT (capacity (FLDCAP - WILTPT) * 2000 mm). P-model without BiomeE: 0.6 * 240 mm, 0
+  soilm_thetastar = NA,                # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
+  soilm_betao     = NA,                # soilm_betao:     GPP reduction factor at zero plant-available water (-)
 )
 
 ## init_cohort ----
