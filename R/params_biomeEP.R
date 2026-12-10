@@ -143,14 +143,42 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
   A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
+  # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
+  # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the
+  # first 20 simulation years): mean temperature of the coldest month (Tc) and growing degree days above 5 deg C
+  # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
+  # four limits.
+  #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
+  #   PFT3_TmD   BoBS + TeBS (the only pioneer deciduous):    Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
+  #   PFT4_TmD   TeBS:                                        Tc -17 to 15.5, GDD5 >= 1200
+  #   PFT5,6_TrE TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
+  #   PFT8_C3G   C3:                                          Tc <= 15.5
+  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
+  tkmin_surv    = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
+  tkmin_est     = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
+  tkmax_est     = c(22,     15.5,   15.5,   NA,     NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
+  gdd5min_est   = c(600,    350,    1200,   NA,     NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
   # Leaf parameters
   #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
   LMA           = c(0.14,   0.025,  0.025,  0.07,   0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
-  LNbase        = c(0.5,    0.8,    0.7,    0.8,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
-  CNleafsupport = 80,                  # CNleafsupport: TODO
+  LAI_light     = c(3.5,    3.2,    3.2,    3.8,    4.0,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
   rho_wood      = c(300,    320,    350,    300,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
+      # NOTE: improvement could use PFT specificatioin: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
+      # NOTE: improvement could use PFT specificatioin:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
+      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal evergreen needleleaf",   1,          1,         0,   0.14,   4.8,              300,      30,       273 + -80, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal deciduous broadleaf",    1,          0,         0,   0.025,  4.5,              350,      30,       273 +  15, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Tropical evergreen broadleaf",            1,          1,         0,   0.07,   4.8,              360,      30,       273 +  15, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Tropical drought deciduous broadleaf",    1,          0,         0,   0.03,   4.5,              250,      30,       273 +  15, 0.2,
+      # NOTE: improvement could use PFT specificatioin:   "Boreal deciduous needleleaf",             1,          0,         0,   0.03,   4.0,              300,      30,       273 +  15, 0.0,
+      # NOTE: improvement could use PFT specificatioin:   "Cold shrub",                              1,          0,         0,   0.025,  3.0,              360,      20,       273 +  15, 0.1,
+      # NOTE: improvement could use PFT specificatioin:   "Arid shrub",                              1,          0,         0,   0.03,   3.0,              360,      20,       273 +  15, 0.1,
+      # NOTE: improvement could use PFT specificatioin:   "C3 grass",                                0,          0,         0,   0.025,  2.5,              90,       10,       273 +  5,  0.2,
+      # NOTE: improvement could use PFT specificatioin:   "C4 grass",                                0,          0,         1,   0.025)  2.5,              90,       10,       273 +  5,  0.2,
+  LNbase        = c(0.5,    0.8,    0.7,    0.8,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
+  leafLS        = NA,                  # NOTE: ***unused*** leafLS:
+  CNleafsupport = 80,                  # CNleafsupport: TODO
   taperfactor   = 0.75,                # taperfactor:
-  lAImax        = NA,                  # NOTE: ***unused*** lAImax:        Maximum crown LAI (leaf area index). (D-BEN's lAImax is in LAI_light)
+  lAImax        = NA,                  # NOTE: ***unused***
   tauNSC        = 3,                   # calibrate. tauNSC
   fNSNmax       = 5,                   # fNSmax:        Multiplier for NSNmax as sum of potential bl and br.
   phiCSA        = 0.25E-4,             # phiCSA:        Ratio of sapwood area to leaf area.
@@ -164,9 +192,7 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   NfixCost0     = 0,                   # # NOTE: ***decativated if Nfixrate0 == 0 *** NfixCost0:         Carbon cost of N fixation (kg C kg N\eqn{^{-1}}).
   internal_gap_frac = 0.1,             # internal_gap_frac: TODO
   # calibratable params
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
   phiRL         = 3.5,                 # phiRL:     Ratio of fine root to leaf area.
-  LAI_light     = c(3.5,    3.2,    3.2,    3.8,    4.0,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
   # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
   # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
   # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
@@ -184,21 +210,6 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # (Stocker et al., 2020): 0.6 * 240 mm and 0
   soilm_thetastar = 144,               # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
   soilm_betao     = 0,                 # soilm_betao:     GPP reduction factor at zero plant-available water (-)
-  # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
-  # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the
-  # first 20 simulation years): mean temperature of the coldest month (Tc) and growing degree days above 5 deg C
-  # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
-  # four limits.
-  #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
-  #   PFT3_TmD   BoS + TeBS (the only pioneer deciduous):     Tc <= 15.5 (TeBS), GDD5 >= 350 (BoS)
-  #   PFT4_TmD   TeBS:                                        Tc -17 to 15.5, GDD5 >= 1200
-  #   PFT5,6_TrE TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
-  #   PFT8_C3G   C3:                                          Tc <= 15.5
-  #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
-  tkmin_surv    = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
-  tkmin_est     = c(-32.5,  NA,     -17,    15.5,   15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
-  tkmax_est     = c(22,     15.5,   15.5,   NA,     NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
-  gdd5min_est   = c(600,    350,    1200,   NA,     NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
 )
 
 ## init_cohort ----
