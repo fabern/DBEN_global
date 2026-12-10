@@ -36,6 +36,22 @@
 #   - Kazakh_steppe now bare (plant C 10.3 -> 0); other bare cells unchanged.
 #   - NPP still too high outside the wet tropics (E_USA 2.0, Bern 1.8, Canada 2.1, Miombo 2.2; Amazon 0.73).
 #   - AGB: wet tropics 0.84-1.12, Canada 1.15, E_USA 1.2, SE_China 1.4, BCI 2.7, Miombo 3.0.
+# 003_098c4ac (2026-12-10, rsofun cb629cd): turnover of deciduous leaves older than leafLS (rsofun 5a5e010), vs. 002
+#   - ForC score 0.39 -> 0.40 (GPP 0.29, NPP 0.47, Rh 0.38, AGB/biomass 0.39 -> 0.42, from the Amazon).
+#   - PFTs: TrE5 again in Amazon, BCI, N_Australia (TrD7 won there only because its leaves never turned over).
+#   - Amazon plant C 19.7 -> 12.9 at the same GPP (end of spin-up 13.2 -> 7.3): AGB 0.72, biomass 0.55 of ForC.
+#   - BCI AGB 2.7 -> 2.3 of ForC, N_Australia plant C -19%; Congo, Borneo, Cerrado, Miombo unchanged.
+#   - Sahel vegetated: TrE5, plant C 1.5 (2.7 before the 1980s drought, 1.0 in 2000-2024), GPP 0.99.
+#   - Outside the tropics unchanged; Gobi, Kazakh_steppe, Yakutia, tundra still bare.
+# 004_098c4ac-dirty (2026-12-10, rsofun 2527d2a): species_recovery_years
+#   5 (PFTs that died out are seeded again every 5 years, rsofun cc69f70a), vs. 003
+#   - ForC score 0.40 -> 0.40 (GPP 0.29, NPP 0.47, Rh 0.38, AGB/biomass 0.42); ForC cells change by at most 3%.
+#   - Vegetated again: Kazakh_steppe (TmE2, plant C 3.0, GPP 1.2), C_Australia (TmE2, TmD3; 0.8), Gobi (TmE2; 0.4).
+#   - Sahel: deeper collapse in the 1980s drought (plant C 0.14 in 2000-2024, 003: 1.05), 0.3 at the end (003: 1.5).
+#   - Seeded PFTs stay in some forests: TrD7 22% in Congo, 15% in Borneo, TmE2 13% in Cerrado; grasses still ~0%.
+#   - Sahara, Atacama, Yakutia, tundra: the seeded PFTs die within a few years (plant C 0.0).
+#   - Rerun with rsofun 2527d2a (231496f: initial tk_pheno no longer read past the end of init_soil): 
+#     In 003, this bug changed 9 cells (7 bare; plant C of California and SE_China the same to 3 decimals).
 ####
 
 
@@ -54,6 +70,9 @@ params_biomee$params_siml <- list(                             # From documentat
   do_closedN_run        = TRUE,                                # do_closedN_run         -    Flag indicating whether doing N closed runs to recover N balance enforcing 0.2 kg N m-2 in the inorganic N pool.
   method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
   method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
+  species_recovery_years = 5,                                  # species_recovery_years -    Every 5 years, the PFTs that died out in the gridcell (and can establish there) are seeded again as in init_cohort, with C and N from the slow soil pool
+                                                               #   (rsofun cc69f70a; as do_RecoverSP, FreqY0 = 5 of BiomeESS). Without it, a PFT that died out (drought) never came back,
+                                                               #   as seedlings come only from the seeds of the cell: Kazakh_steppe, C_Australia, Gobi became bare (tweaking log, run 004)
   do_daily_diagnostics  = FALSE)                               # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
                                                                #   FALSE: the D-BEN outputs do not need it (cleaf, lai: leafC_max, Aleaf_max of the
                                                                #   cohorts); step 02 sets it to TRUE with SAVE_RAW=1 (raw output and plots)

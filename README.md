@@ -177,9 +177,14 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    (Sitch et al. 2003, Table 2; `tkmin_surv`, `tkmin_est`, `tkmax_est`, `gdd5min_est`), compared with 20-year
    running means of the coldest-month temperature and of GDD5 of the gridcell. A PFT is seeded and recruits only
    within its limits, and dies below `tkmin_surv`.
-   **Turnover of deciduous leaves** (rsofun 5a5e010, pinned: cb629cd): leaves of a deciduous cohort that have
+   **Turnover of deciduous leaves** (rsofun 5a5e010): leaves of a deciduous cohort that have
    stayed on longer than the leaf life span (`leafLS = c_LLS * LMA`) turn over at `1/leafLS` per year, as those
    of evergreens; before, deciduous leaves that were never shed (always warm and wet) did not turn over.
+   **Species recovery** (rsofun cc69f70a, pinned: 2527d2a): every 5 years (`species_recovery_years`), the PFTs
+   that died out in a cell and can establish there are seeded again as in `init_cohort`, with C and N from the
+   slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
+   rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
+   cells depended on R's memory, e.g. on how the cells were spread over processes.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
