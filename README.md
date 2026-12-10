@@ -16,6 +16,10 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 # 3. map2tidy of NetCDF and creation of BiomeEP driver files (per longitude)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
+# 3a. optional, before a global run: test the setup (R/params_biomeEP.R, rsofun) on 25 cells across the biomes,
+# tables and figures in data/outputs_biomeEP/transect/<label>/ (--ref <label>: compare with an earlier test run)
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh <label> [--ref <label>]
+
 # 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
 # land-use setups, from the D1 drivers of step 3. (see "Land-use simulations D3 and D2" below)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1D3   # D3 (and D1 again in single simulation (more efficient))

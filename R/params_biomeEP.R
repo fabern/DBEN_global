@@ -42,11 +42,13 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   soiltype       = c(NA),   # NOTE: ***unused***: Integer indicating the type of soil: Sand = 1, LoamySand = 2, SandyLoam = 3, SiltLoam = 4, FrittedClay = 5, Loam = 6, Clay = 7.
   FLDCAP         = c(NA),   # NOTE: per gridcell, from the whc of Stocker et al. (2023): set_params_biomee(), see "Soil water capacity per gridcell" below # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
   WILTPT         = c(0.0),  # NOTE: 0: all soil water is plant-available, as the whc of Stocker et al. (2023) (FLDCAP must be larger than WILTPT) # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
-  K1             = c(NA),   # NOTE: ***unused***: Fast soil C decomposition rate (year\eqn{^{-1}}).
-  K2             = c(NA),   # NOTE: ***unused***: Slow soil C decomposition rate (year\eqn{^{-1}}).
-  K_nitrogen     = c(NA),   # NOTE: ***unused***: Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
-  MLmixRatio     = c(NA),   # NOTE: ***unused***: Ratio of C and N returned to litters from microbes.
-  etaN           = c(NA),   # NOTE: ***unused***: N loss rate through runoff (organic and mineral) (year\eqn{^{-1}}).
+  # soil decomposition (soil C and N pools, Rh, hence NBP; NA gives NaN): the values of the rsofun example drivers
+  # (data-raw/generate_biomee_drivers.R, rsofun::biomee_p_model_drivers)
+  K1             = c(2.0),  # K1             - Fast soil C decomposition rate (year\eqn{^{-1}}).
+  K2             = c(0.05), # K2             - Slow soil C decomposition rate (year\eqn{^{-1}}).
+  K_nitrogen     = c(8.0),  # K_nitrogen     - Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
+  MLmixRatio     = c(0.8),  # MLmixRatio     - Ratio of C and N returned to litters from microbes.
+  etaN           = c(0.025),# etaN           - N loss rate through runoff (organic and mineral) (year\eqn{^{-1}}).
   LMAmin         = c(0.014), # TODO: hardcoded Selected as 50% of LMA (in kg C) # LMAmin         - Minimum LMA, leaf mass per unit area, kg C m\eqn{^{-2}}.
   # TODO: ***why are the following parameters per tile and not per species?:
   #          LMAmin, fsc_fine, fsc_wood, GR_factor, l_fract, retransN, f_initialBSW, f_N_add, tf_base
@@ -81,8 +83,9 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
 #     par_mort * DBH^1.5 with one value per site (BCI 0.105, BIA 0.15, FIN 0.11). In rsofun 722d0c5 mortrate_d_c
 #     takes the place of par_mort, so the trees here die more slowly than in D-BEN.
 #   - pt = 1 (C4) has no effect with method_photosynth = "pmodel" (rsofun 722d0c5 runs the P-model with c4 = .false.).
-#   - kept from the previous DBEN_global setup: the P-model parameters (kphio, kphio_par_a, kphio_par_b, beta,
-#     rd_to_vcmax, kc_jmax; D-BEN's rsofun hard-coded its own), A_mort, B_mort, and parameters that are unused (NA).
+#   - P-model parameters (D-BEN's rsofun hard-coded its own): kphio, beta, kc_jmax as before Paredes et al. (2025),
+#     kphio_par_a, kphio_par_b, rd_to_vcmax of the previous DBEN_global setup (see below)
+#   - kept from the previous DBEN_global setup: A_mort, B_mort, and parameters that are unused (NA).
 params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers and ?rsofun::biomee_p_model_drivers:
   #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
   species       = c("PFT2_TmE", "PFT3_TmD", "PFT4_TmD", "PFT5_TrE", "PFT6_TrE", "PFT7_TrD", "PFT8_C3G", "PFT9_C4G"), # NOTE: ensure this ordering is kept everywhere
@@ -175,10 +178,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   #                 TmE     TmD     TmD     TrE     TrE     TrD     C3G     C4G
   phiRL         = 3.5,                 # phiRL:     Ratio of fine root to leaf area.
   LAI_light     = c(3.5,    3.2,    3.2,    3.8,    4.0,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
-  kphio         = 0.08,                # Paredes et al., 2025   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
-  beta          = 187.5,               # Paredes et al., 2025   # beta :     ...
+  # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
+  # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
+  # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
+  # i.e. at high temperature and VPD or low CO2, which left the hottest cells bare (Amazon, N_Australia). kphio_par_a,
+  # kphio_par_b stay those of Paredes et al. (2025): on that transect they gave the lowest GPP in the cold cells.
+  kphio         = 0.05,                # D-BEN                  # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  beta          = 146,                 # Stocker et al., 2020   # beta :     ...
   rd_to_vcmax   = 0.014,               # Aitken et al., 2015    # rd_to_vcmax:     ...
-  kc_jmax       = 0.58,                # Paredes et al., 2025   # kc_jmax:     ...
+  kc_jmax       = 0.41,                # Stocker et al., 2020   # kc_jmax:     ...
   kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
   kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
   # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
