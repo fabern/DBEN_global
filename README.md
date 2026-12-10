@@ -16,11 +16,13 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 # 3. map2tidy of NetCDF and creation of BiomeEP driver files (per longitude)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
-# 3a. optional, before a global run: test the setup (R/params_biomeEP.R, rsofun) on 25 cells across the biomes,
-# compared with the mature forests nearby in the database ForC v4.0 (download once with data-raw/proc_ForC.sh) and
-# with the previous run (--ref <run>: another run); tables and figures in data/outputs_biomeEP/transect/<run ID>/,
-# run ID <NNN>_<commit>. Log each run in the parameter tweaking log of R/params_biomeEP.R.
+# 3a. optional, before a global run: test the setup on 50 cells across biomes, compared with observations
+# (optional, in data/validation/) and with the previous run (--ref <run>: another run). Tables and figures go to
+# data/outputs_biomeEP/transect/<run ID>/, run ID <NNN>_<commit>. Log each run in the tweaking log of R/params_biomeEP.R.
 cd ~/GitHub/geco-bern/DBEN_global; bash data-raw/proc_ForC.sh
+Rscript data-raw/proc_NPP_Multi_Biome.R     # Earthdata Login or a locally downloaded ZIP
+bash data-raw/proc_FluxDataKit.sh          # daily tower fluxes and site metadata
+Rscript data-raw/proc_FIA.R                # FIA plots of Vermont, West Virginia and Colorado
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh [--ref <run>]
 
 # 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude)
@@ -40,6 +42,90 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/04_plot_NetCDF.sh D1 1901,195
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3. (map2tidy)
 cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03" bash analysis/main.sh D1D3 D2   # D1D3: step 5. for D1 and D3
 ```
+
+## Transect observations
+
+The observation data sets used for validation (ForC, ORNL DAAC NPP, FluxDataKit, FIA) are kept in
+`data/validation/<data set>/` (gitignored), apart from the inputs needed to run the simulations.
+
+The transect has the 25 cells of the runs 001-004 and 25 cells added for the observations (`obs_cells` in
+`analysis/02a_testrun_transect.R`). `summary.txt` lists each comparison and the scores over all sources, mean
+|ln(sim/obs)| per cell, source and variable (each capped at ln 10): overall, per source and variable, and per group
+of biomes; `obs_comparison.csv` holds the values. The ForC score of the tweaking log (first 25 cells) is still printed.
+
+**ForC v4.0.** Stocks and fluxes of mature forests within 100 km of a cell (`data-raw/proc_ForC.sh`,
+`forc_comparison.csv`). In the scores over all sources each ForC site counts only for its nearest cell.
+
+**NASA ORNL DAAC NPP Multi-Biome.** Rio Mayo (steppe), Toolik Lake (tundra), Jädraås (boreal forest), Walker
+Branch (temperate forest) and Kade (tropical forest). Run `Rscript data-raw/proc_NPP_Multi_Biome.R` with an
+authorized Earthdata Login in `~/.netrc`, or pass the ZIP downloaded through Earthdata as the first argument. The
+importer writes `data/validation/NPP_Multi_Biome/npp_sites.csv`. `npp_comparison.csv` has, per record, the
+vegetation, management, biomass and NPP components, and the simulated means of the study years. Dry mass is
+converted with a carbon fraction of 0.47. An observed total NPP requires both components. The simulated
+aboveground stock is wood plus the maximum leaf C of the year, as grassland and tundra records are peak biomass.
+[ORNL DAAC dataset](https://doi.org/10.3334/ORNLDAAC/1352).
+
+**FluxDataKit v3.4.2.** 19 towers (`fdk_id` of `obs_cells`, plus Howard Springs and Dinghushan in the first 25
+cells). Run `bash data-raw/proc_FluxDataKit.sh` for the three published rsofun files. The cells with a tower run
+with daily output, kept as weekly means. `fdk_weekly.csv` pairs the weekly GPP and ET (weeks with at least 5
+valid days, within the source's separate good-year windows for GPP and latent heat); `fdk_comparison.csv` has, per
+tower, the annual totals from these weeks and the correlations of the weekly values and of the mean seasonal
+cycles (`fdk.png`). Daily mean latent heat is converted using 2.45 MJ per kg of water. The model ET is
+transpiration plus soil evaporation. These comparisons use the D1 grid cell and CRU-JRA forcing. Tower
+footprints and site meteorology are relevant when interpreting differences. Cite the contributing tower products
+when using these observations. [Versioned data](https://doi.org/10.5281/zenodo.14808331) ·
+[Evaluation workflow](https://github.com/geco-bern/eval_rsofun_et/tree/main/analysis).
+
+**FIA plots in the cell.** For the cells in Vermont, West Virginia and Colorado (`Rscript data-raw/proc_FIA.R`),
+`fia_comparison.csv` has the live aboveground tree C per forest area and its shares by PFT of the FIA plots in the
+cell (most recent visit since 2010, all forest land; crosswalk of `R/benchmark_fia.R`), next to the simulated
+trees of D1. The shares test the competition of `TmE` and `TmD`. The tree C is not scored: FIA samples forest of
+all ages and uses, D1 has old stands without land use. The statewide comparison with D2 is the benchmark below.
+
+## FIA forest PFT benchmark
+
+The pilot compares D2 with FIA in Vermont, West Virginia, and Colorado. It defaults to the 2023
+inventory evaluation, which combines several FIA measurement years, and the 2023 BiomeEP output.
+Use `FIA_YEAR` for another evaluation year and `FIA_STATES` for a comma-separated subset.
+
+```sh
+Rscript -e 'renv::restore(packages = "rFIA")'
+Rscript data-raw/proc_FIA.R
+Rscript analysis/05_benchmark_fia.R --observations
+
+# On UBELIX, with the usual D2 inputs available. For the default 36 longitude chunks.
+SITES="$(Rscript analysis/05_benchmark_fia.R --sites)" &&
+  test -n "$SITES" && SAVE_FIA=1 SITES="$SITES" sbatch --array=8-11 analysis/02_run_simulations.sh D2
+
+# After the selected D2 jobs finish.
+Rscript analysis/05_benchmark_fia.R
+```
+
+The benchmark writes `pft_carbon_shares.csv`, `mixed_forest_area.csv`, and
+`species_crosswalk.csv` under `data/validation/FIA/benchmark/`. The observations-only command writes
+the FIA columns under `data/validation/FIA/observations/`. The comparison reads the selected-cell exports in
+`data/outputs_biomeEP/D2/test/fia/`. Set `FIA_MODEL_DIR` to use a full D2 run exported with
+`SAVE_FIA=1`, for example `data/outputs_biomeEP/D2/fia/`.
+
+Carbon shares use live tree aboveground carbon from FIA's `CARBON_AG` and BiomeEP's annual maximum
+leaf carbon plus 80% of wood carbon, following the D-BEN aboveground wood conversion. The cutoff
+is 1 inch in FIA and 2.54 cm DBH in BiomeEP. FIA measures some woodland species at the root collar.
+The temperate crosswalk maps evergreen conifers to
+`TmE` and deciduous broadleaf trees to `TmD`. Species outside the represented groups are reported
+as unmapped and their carbon remains in the denominator. Tropical PFTs have no assigned FIA species
+in these states.
+
+A forest unit is mixed when two or more mapped tree PFTs each account for at least 20% of its live
+aboveground tree carbon. Set `FIA_MIX_MIN` to change the cutoff on both sides. FIA applies the rule
+within plot conditions and estimates the mixed fraction of all forest land with rFIA post-stratification.
+BiomeEP applies it within primary and secondary land units before weighting by their forest fractions
+and the grid area inside each state boundary. The area table reports model coverage. Differences
+are reported when BiomeEP covers at least 99% of the state so partial exports can be inspected
+without treating them as statewide comparisons. The model's land units and FIA conditions represent
+different spatial scales.
+[FIA DataMart](https://research.fs.usda.gov/products/dataandtools/fia-datamart) ·
+[rFIA estimation](https://doserlab.com/files/rfia/reference/custompse) ·
+[Census boundaries](https://catalog.data.gov/dataset/2023-cartographic-boundary-file-shp-state-and-equivalent-entities-for-united-states-1-5000).
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP

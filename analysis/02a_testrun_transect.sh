@@ -1,17 +1,17 @@
 #!/usr/bin/bash -l
 #SBATCH --job-name=DBEN_02a_testrun_transect
-#SBATCH --time=0-01:00:00      # 25 cells of D1, ~30-60 s each: a few minutes on 13 cores
+#SBATCH --time=0-01:00:00      # ~30-60 s per D1 cell
 #SBATCH --account=invest
 #SBATCH --qos=job_icpu-stocker
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=13     # 25 cells in two rounds (R/lapply_pinned.R)
+#SBATCH --cpus-per-task=13
 #SBATCH --mem-per-cpu=2G
 #SBATCH --mail-user=fabian.bernhard@unibe.ch
 #SBATCH --mail-type=fail
 #SBATCH --output=analysis/logs/log-slurm-02a_testrun_transect-%x_%j.out
 
 # Runs analysis/02a_testrun_transect.R: test run of the current setup (R/params_biomeEP.R, rsofun of renv.lock)
-# on a transect of 25 cells, with tables and figures in data/outputs_biomeEP/transect/<run ID>/: the next run ID
+# across biomes, with tables and figures in data/outputs_biomeEP/transect/<run ID>/: the next run ID
 # <NNN>_<commit>, compared with the previous run (log the run in R/params_biomeEP.R).
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global

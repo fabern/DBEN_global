@@ -11,16 +11,22 @@
 # refuses to gather bands that ran with different parameters).
 
 #### Parameter tweaking log
-# Manual tweaking of the PFT parameters, checked with the transect test against ForC (analysis/02a_testrun_transect.R)
-# and with global simulations (step 02, maps of step 04).
+# Manual tweaking of the PFT parameters, checked with the transect test against the observations of data/validation/
+# (analysis/02a_testrun_transect.R: ForC, FluxDataKit, ORNL NPP, FIA) and with global simulations (step 02, maps of step 04).
 #   - After each change, run the transect: sbatch analysis/02a_testrun_transect.sh. The run gets the next run ID,
 #     <NNN>_<commit> (<commit>: git commit of this project, "-dirty" with uncommitted changes, which the run saves
 #     in git_diff.patch), and is compared with the previous run; outputs in data/outputs_biomeEP/transect/<run ID>/.
 #   - Log every transect run and global simulation below, the newest last: a heading line
 #       <run ID> (<date>, rsofun <commit>): <what changed, compared with which run>
 #     (global simulation: <sim> <commit> instead of the run ID), then at most 7 very concise bullet points on how
-#     the transect compares with ForC (summary.txt, forc.png), or how the global patterns look (maps of step 04).
-#   ForC score: mean |ln(sim/obs)| over the 31 ForC medians of GPP, NPP, Rh, AGB and biomass (no soil C, no Yakutia).
+#     the transect compares with the observations (summary.txt, forc.png, fdk.png), or how the global patterns look
+#     (maps of step 04).
+#   ForC score: mean |ln(sim/obs)| over the 31 ForC medians of GPP, NPP, Rh, AGB and biomass (no soil C, no Yakutia)
+#     of the first 25 cells (the transect of the runs 001-004).
+#   From run 005 (transect of 50 cells): also the score over all observations (summary.txt "all:"): mean |ln(sim/obs)|
+#     per cell, source and variable, each capped at ln 10 (ForC as above, but each site for its nearest cell;
+#     FluxDataKit GPP and ET of the matched weeks; ORNL NPP, and AGB of grassland and tundra), its parts per source
+#     and per biome group, and the PFT composition against FIA (TmE and TmD shares of the tree C, percentage points).
 #
 # 001_5877f39 (2026-12-10, rsofun 90126ba): setup of 5877f39 (6 PFTs, LMA of Weng et al. 2022, tf_base 1); first run
 #   - ForC score 0.54 (GPP 0.29, NPP 0.61, Rh 0.60, AGB/biomass 0.59).

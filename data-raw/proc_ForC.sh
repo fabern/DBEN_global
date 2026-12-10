@@ -21,7 +21,7 @@ set -euo pipefail
 record=13647060
 md5=3742441a8f2f7a6cbc6246a0e65f886d
 url=https://zenodo.org/api/records/${record}/files/forc-db/ForC-v4.0.zip/content
-out_dir=${OUT_DIR:-data/ForC}
+out_dir=${OUT_DIR:-data/validation/ForC}
 
 mkdir -p "$out_dir"
 tmp=$(mktemp -d -p "$out_dir"); trap 'rm -rf "$tmp"' EXIT

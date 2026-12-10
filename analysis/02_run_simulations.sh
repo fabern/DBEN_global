@@ -22,6 +22,7 @@
 # that task i of step 01 built. Bands that are up to date are skipped, so failed tasks can be resubmitted
 # with --array=<i>. Environment (see analysis/02_run_simulations.R): OVERWRITE=1 reruns all bands,
 # SAVE_RAW=1 also stores the raw rsofun output and plots the cells in PLOT_SITES, SITES runs only some cells.
+# SAVE_FIA=1 also writes the D2 FIA benchmark data by forest land unit.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
 #         sbatch analysis/02_run_simulations.sh D1                  # global, 36 chunks

@@ -31,6 +31,8 @@
 # Environment variables:
 #   SAVE_RAW=1   also store the raw rsofun output, with the daily output (~5 MB per cell, ~350 GB globally), and plot
 #                the cells in PLOT_SITES. Without it, BiomeE runs without daily output (R/params_biomeEP.R)
+#   SAVE_FIA=1   for D2, also export annual live aboveground tree C and fractions by forest land unit for the FIA
+#                benchmark (analysis/05_benchmark_fia.R)
 #   PLOT_SITES   cells to plot (with SAVE_RAW=1): comma-separated sitenames, or "all"; default: the cells in SITES,
 #                without SITES the reference cells (sites_ref below: Bern and the D-BEN sites FIN, BIA, BCI)
 #   SITES        run only these cells (comma-separated sitenames), e.g. to test; only the bands that contain them
@@ -87,6 +89,11 @@ if (!grepl("^(D1|D1D3|D2|D2_[0-9]{4})$", settings$sim)) {
 }
 settings$sim_type   <- sub("_[0-9]{4}$", "", settings$sim)                       # D1, D1D3 or D2
 settings$luluc      <- settings$sim_type != "D1"                                   # several LUs
+settings$save_fia   <- Sys.getenv("SAVE_FIA", "0") == "1"
+if (settings$save_fia) {
+  if (settings$sim_type != "D2") stop("SAVE_FIA=1 requires a D2 simulation with forest land fractions.")
+  source(here::here("R/export_biomee_fia.R"))
+}
 settings$year_start <- switch(settings$sim_type, D2 = if (settings$sim == "D2") 1700L else as.integer(sub("^D2_", "", settings$sim)),
                               NA_integer_)                                    # D2: first year with land-use change
 if (settings$sim_type == "D2") stopifnot(settings$year_start >= 1700, settings$year_start <= 1901)
@@ -102,7 +109,8 @@ if (length(settings$sites) > 0) {   # runs of selected cells: never replace comp
   settings$dir_raw   <- file.path(settings$dir_raw, "test")
   settings$overwrite <- TRUE
 }
-for (d in c(settings$dirs_out, if (settings$save_raw) settings$dir_raw)) {
+settings$dir_fia <- file.path(settings$dirs_out, "fia")
+for (d in c(settings$dirs_out, if (settings$save_raw) settings$dir_raw, if (settings$save_fia) settings$dir_fia)) {
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
 }
 
@@ -178,7 +186,7 @@ run_cell <- function(drivers_cell) {
   }
   forests <- lapply(settings$forests, \(forest) luluc_forest_output(res, drivers_cell, forest = forest,
                                                                      year_clearcut = settings$year_clearcut))
-  list(forests = forests, raw = raw)
+  list(forests = forests, raw = raw, fia = if (settings$save_fia) export_biomee_fia(res, drivers_cell))
 }
 
 sites_run <- character(0)
@@ -187,9 +195,11 @@ for (b in seq_along(files_drivers)) {
   LON       <- sub("^drivers_biomeEP_D1", "", basename(file_drivers))      # e.g. _LON_+007.750.rds
   files_out <- file.path(settings$dirs_out, paste0("DBEN-output_biomeEP_", names(settings$forests), LON))
   file_raw  <- file.path(settings$dir_raw, paste0("results_biomeEP_", settings$sim, LON))
+  file_fia  <- file.path(settings$dir_fia, paste0("FIA_biomeEP_", settings$sim, LON))
+  required_outputs <- c(files_out, if (settings$save_fia) file_fia)
   t_inputs  <- max(file.mtime(c(file_drivers, inputs_extra)))
-  if (!settings$overwrite && all(file.exists(files_out)) && all(file.mtime(files_out) > t_inputs) &&
-      all(vapply(files_out, \(f) same_run(attr(readRDS(f), "provenance")), logical(1)))) {
+  if (!settings$overwrite && all(file.exists(required_outputs)) && all(file.mtime(required_outputs) > t_inputs) &&
+      all(vapply(required_outputs, \(f) same_run(attr(readRDS(f), "provenance")), logical(1)))) {
     message("skipped (up to date): ", paste(basename(files_out), collapse = ", "))
     next
   }
@@ -225,6 +235,13 @@ for (b in seq_along(files_drivers)) {
   t_cells <- Sys.time()
 
   # write to a temporary file first, so that an interrupted task leaves no truncated output
+  if (settings$save_fia) {
+    fia <- dplyr::bind_rows(purrr::map(res_cells, "fia"))
+    attr(fia, "provenance") <- provenance
+    tmp_fia <- tempfile(".fia-", tmpdir = settings$dir_fia)
+    saveRDS(fia, tmp_fia)
+    if (!file.rename(tmp_fia, file_fia)) stop("Could not write ", file_fia)
+  }
   if (settings$save_raw) {
     res_raw <- if (settings$luluc) dplyr::bind_rows(purrr::map(res_cells, "raw")) else
       dplyr::bind_rows(purrr::map(res_cells, \(r) r$forests$D1))
