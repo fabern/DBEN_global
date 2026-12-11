@@ -28,8 +28,10 @@ cd ~/GitHub/geco-bern/DBEN_global; SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW
 cd ~/GitHub/geco-bern/DBEN_global; DRY_RUN=1 bash analysis/main.sh D1                # only print the sbatch commands
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1                          # all steps for D1 (05: only D2)
 cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03 04 05" bash analysis/main.sh D1D3 D2 # drivers exist: no 01; D1D3 gives D1 and D3
-# Progress: squeue --me; timing so far: bash analysis/main.sh report analysis/logs/main_<date>.jobs (when all jobs have
-# ended: analysis/logs/timing-main_<date>.txt). Failed array tasks: resubmit them from the worktree
+# Logs: analysis/logs/<date>_<commit>/ (SLURM logs log-slurm-<step>_<date>_<commit>_<job>.out, job IDs
+# main_<date>_<commit>.jobs, timing report timing-main_<date>_<commit>.txt once all jobs have ended).
+# Progress: squeue --me; timing so far: bash analysis/main.sh report analysis/logs/<date>_<commit>/main_<date>_<commit>.jobs
+# Failed array tasks: resubmit them from the worktree
 # (cd ../DBEN_global_run_<commit>; sbatch --array=<i> analysis/02_run_simulations.sh D1), then the remaining steps
 # from here (RUN_COMMIT=<commit> STEPS="03 04" bash analysis/main.sh D1).
 # Log the run by its name (<out>_<commit>) in the tweaking log of R/params_biomeEP.R. Once all its jobs have ended:
@@ -352,11 +354,13 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    bands 3–8 times slower). `PIN_WORKERS=0` uses `mclapply()` again. The log gives per band the time to read
    the drivers, to run the cells (cells/min) and to postprocess and write.
 
-[`analysis/main.sh`](analysis/main.sh) submits steps 01, 02 and 03 as a chain of SLURM jobs
-(`bash analysis/main.sh D1`, from the login node): task i of step 02 starts when task i of step 01 has
-succeeded, step 03 when all of step 02 has. A last job writes the timing of each step (wall time, summed
-task time, CPU hours, from `sacct`) to `analysis/logs/timing-main_<date>.txt`;
-`bash analysis/main.sh report analysis/logs/main_<date>.jobs` shows it at any time.
+[`analysis/main.sh`](analysis/main.sh) submits steps 01 to 05 as a chain of SLURM jobs
+(`bash analysis/main.sh D1`, from the login node), from a git worktree at the commit of the run (see the TL;DR):
+step 00 restores renv in the worktree, task i of step 02 starts when task i of step 01 has succeeded, step 03
+when all of step 02 has, step 04 when its step 03 has, and step 05 (D2) when its step 02 has. A last job writes
+the timing of each step (wall time, summed task time, CPU hours, from `sacct`) to
+`analysis/logs/<date>_<commit>/timing-main_<date>_<commit>.txt`, next to the SLURM logs of the run;
+`bash analysis/main.sh report analysis/logs/<date>_<commit>/main_<date>_<commit>.jobs` shows it at any time.
 
 Checks: monthly totals of `rain` vs. the 6-hourly `pre`; ranges against `rsofun:::build_forcing()`
 limits (e.g. `patm` 1e4–1.2e5 Pa); comparison with the old `ingestr` CRU forcing at the example sites.

@@ -12,8 +12,10 @@
 #   05  analysis/05_benchmark_fia.sh    only D2 and D2_<year>: FIA benchmark (step 02 then writes the FIA exports,
 #                                       SAVE_FIA=1), once all tasks of its step 02 have succeeded; skipped without
 #                                       the FIA data (data-raw/proc_FIA.R)
-#   timing                              once all jobs have ended (also when some failed), writes
-#                                       analysis/logs/timing-main_<date>.txt
+#   timing                              once all jobs have ended (also when some failed), writes the timing report
+# Logs: analysis/logs/<date>_<commit>/ (date and time of submission, commit of the run): the job IDs
+# main_<date>_<commit>.jobs, the timing report timing-main_<date>_<commit>.txt and the SLURM logs of all jobs,
+# log-slurm-<step>_<date>_<commit>_<job ID>[_<array task>].out (e.g. log-slurm-02_run_simulations_D1_..._7.out).
 # The outputs of a run are named by the git commit of this project (R/run_name.R), e.g.
 # data/outputs_biomeEP/D1_bee0961/ and data/outputs_biomeEP/NetCDF/D1_bee0961/.
 # Worktree: by default the jobs run from a git worktree at that commit, ../DBEN_global_run_<commit>/, so that the
@@ -38,7 +40,7 @@
 # Simulations (see analysis/02_run_simulations.R): D1, D1D3 (D1 and D3 in one run), D2, D2_<year> (e.g. D2_1901).
 #         STEPS="02 03 04" bash analysis/main.sh D1    # drivers exist already: skip step 01
 #         DRY_RUN=1 bash analysis/main.sh D1           # only print the sbatch commands (no worktree)
-#         bash analysis/main.sh report analysis/logs/main_<date>.jobs   # timing so far, at any time
+#         bash analysis/main.sh report analysis/logs/<date>_<commit>/main_<date>_<commit>.jobs   # timing so far
 #         bash analysis/main.sh remove-worktree ../DBEN_global_run_<commit>   # once all its jobs have ended
 # Environment: STEPS (default "01 02 03 04 05"), N_CHUNKS (default 36, same for steps 01 and 02),
 #              RUN_COMMIT (the commit to run, default the current one, HEAD), WORKTREE=0 (submit from this
@@ -167,23 +169,27 @@ if has_step 02 && [[ $WORKTREE == 0 ]]; then   # in a worktree made above: alway
 fi
 
 stamp=$(date '+%Y-%m-%d_%H-%M-%S')
-mkdir -p analysis/logs
-jobs_file=analysis/logs/main_${stamp}.jobs
+log_dir=analysis/logs/${stamp}_${commit}   # all logs of this submission (in a run worktree: of this checkout)
+[[ $DRY_RUN == 1 ]] || mkdir -p "$log_dir"
+jobs_file=${log_dir}/main_${stamp}_${commit}.jobs
 [[ $DRY_RUN == 1 ]] && jobs_file=$(mktemp)
 {
   echo "submitted $(date +%s) ${stamp}"
   echo "# simulations: ${sims[*]}; steps: ${STEPS}; N_CHUNKS: ${N_CHUNKS}; commit of the run: ${commit}"
 } > "$jobs_file"
 
-# submit <label> <sbatch options and script>: records the job id in the .jobs file and prints it
+# submit <label> <sbatch options and script>: records the job id in the .jobs file and prints it. The SLURM log
+# goes to the log folder of this submission (instead of the --output of the script)
 submit() {
   local label=$1; shift
-  local id
+  local id ids="%j"
+  [[ " $* " == *" --array="* ]] && ids="%A_%a"
+  local output=--output=${log_dir}/log-slurm-${label}_${stamp}_${commit}_${ids}.out
   if [[ $DRY_RUN == 1 ]]; then
-    echo "sbatch --parsable --kill-on-invalid-dep=yes $*" >&2
+    echo "sbatch --parsable --kill-on-invalid-dep=yes ${output} $*" >&2
     id="<${label}>"
   else
-    id=$(sbatch --parsable --kill-on-invalid-dep=yes "$@") ||
+    id=$(sbatch --parsable --kill-on-invalid-dep=yes "$output" "$@") ||
       { echo "sbatch failed for ${label}; jobs submitted so far are listed in ${jobs_file}" >&2; exit 1; }
     id=${id%%;*}
   fi
@@ -244,7 +250,7 @@ ids=$(awk '$1 == "job" {print $3}' "$jobs_file" | paste -sd:)
 [[ -n $ids ]] || { echo "no steps submitted (STEPS=${STEPS})" >&2; exit 1; }
 
 # Timing report once everything has ended
-timing_file=analysis/logs/timing-main_${stamp}.txt
+timing_file=${log_dir}/timing-main_${stamp}_${commit}.txt
 timing=(--dependency=afterany:"${ids}" --job-name=DBEN_main_timing --account=invest --qos=job_icpu-stocker
         --ntasks=1 --cpus-per-task=1 --mem-per-cpu=500M --time=0-00:10:00
         --mail-user=fabian.bernhard@unibe.ch --mail-type=end --output="${timing_file}"
