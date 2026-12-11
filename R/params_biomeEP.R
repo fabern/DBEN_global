@@ -175,7 +175,12 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   maturalage    = c(5,      5,      5,      5,      0,      0),     # maturalage  Age at which trees can reproduce (years).
   v_seed        = c(0.1,    0.1,    0.1,    0.1,    0.1,    0.3),   # v_seed      Fraction of G_SF to G_F.
   # Mortality parameters
-  mortrate_d_c  = c(0.01,   0.02,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
+  # mortrate_d_c of TmE and TmD 0.05 since run 021 (tweaking log; D-BEN: 0.01, 0.02): canopy trees die at
+  # mortrate_d_c * DBH^1.5 + 0.01 per year (DBH in m). With D-BEN's values, wood stayed 52-60 years in the temperate
+  # and boreal cells (tropics 38-57) and their biomass was 1.3-2.2x what their NPP error explains (ForC biomass / NPP);
+  # with 0.05: 38-40 years. D-BEN's canopy trees died at par_mort * DBH^1.5 with par_mort 0.11 (FIN), 0.15 (BIA).
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  mortrate_d_c  = c(0.05,   0.05,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
   mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
   A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
@@ -649,4 +654,23 @@ biomee_provenance <- function(){
 #   - Next: step 6 (plant C). Savanna composition needs fire and grass dynamics (out of scope), or a dry-season cost
 #     of evergreen leaves (no plant hydraulics in BiomeEP); Vermont, Bartlett TmE in all TmD tests (one TmE PFT for
 #     the boreal and the temperate conifers).
+# 021_8119ebe-dirty (2026-12-11, rsofun 4500de7, 0.5 min on 50 cores): mortrate_d_c of TmE 0.01 -> 0.05 and TmD
+#   0.02 -> 0.05 (canopy mortality), vs. 020
+#   - Scores: all 0.522 -> 0.478; ForC (first 25 cells) 0.445 -> 0.392; FIA 59 -> 56 points; ForC AGB 0.64 -> 0.48,
+#     biomass 0.66 -> 0.47, GPP 0.20 -> 0.21, NPP 0.44 -> 0.44, Rh 0.70 -> 0.70; towers GPP 0.42 -> 0.42, ET 0.30 ->
+#     0.30. Biomes: boreal 0.71 -> 0.62, temperate 0.33 -> 0.27, mediterranean 0.36 -> 0.29, desert 0.52 -> 0.54.
+#   - Why (see mortrate_d_c): wood stayed 52-71 years (wood C / tree mortality) in the temperate and boreal cells,
+#     38-57 in the tropics, and their biomass ratio was 1.3-2.2x their NPP ratio (ForC: Hainich 1.26, Canada_boreal
+#     1.66, Niwot Ridge 1.56, Bartlett 2.18; tropics 0.8-1.5). Now 30-55 years; Hainich 0.97, SE_China 0.99,
+#     Canada_boreal 1.19, Niwot Ridge 1.37, Bartlett 1.62, Bonanza Creek 1.05 -> 0.83.
+#   - Biomass (sim/ForC): Hainich 1.48 -> 1.13, SE_China 1.57 -> 1.24, Canada_boreal 3.08 -> 2.24, Bartlett 2.86 ->
+#     2.05, Niwot Ridge 1.22 -> 1.07; AGB West Virginia 1.82 -> 1.29, E_USA 1.40 -> 1.01, Hyytiala 1.91 -> 1.44,
+#     Puechabon 2.02 -> 1.48. NPP unchanged (boreal 1.8-2.2x of ForC, step 4), tropics unchanged.
+#   - TmD share (FIA): Vermont 1 -> 8% (78%), West Virginia 40 -> 49% (91%); Bartlett 0 -> 19%, Hainich 16 -> 35%,
+#     Morgan Monroe 47 -> 75%, Laegern 12 -> 27%, Vielsalm 23 -> 6%; also Spain 34 -> 62%, Puechabon 49 -> 69%,
+#     Kazakh steppe 23 -> 54% (evergreen or grass observed). TmE lost more (mortality x5, TmD x2.5).
+#   - Sweeps (scratch, not logged): TmE / TmD 0.02 / 0.02: all 0.509, FIA 58 points (Vermont TmD 21%); 0.03 / 0.03:
+#     0.495, 58 (Vermont 21%).
+#   - Next: the remaining biomass excess is mostly NPP (boreal, step 4); understory mortality (mortrate_d_u, A_mort,
+#     B_mort) and the size structure (stems by DBH class) not yet checked.
 ####
