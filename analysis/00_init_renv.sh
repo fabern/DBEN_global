@@ -31,5 +31,11 @@ fi
 
 echo "Initialize renv(): $(date '+%Y-%m-%d_%H-%M-%S')"
 Rscript -e 'source("renv/activate.R"); renv::status(); renv::restore()'
+# renv installs nothing if one package fails (e.g. a GitHub download without GITHUB_PAT): check that the packages
+# of the pipeline load (here, on a compute node: the packages are built with -march=native, see analysis/main.sh)
+Rscript -e 'p <- c("rsofun", "tidyverse", "here", "RNetCDF", "ggplot2", "patchwork", "rFIA", "sf")
+            ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE)
+            if (!all(ok)) stop("not in the renv library: ", paste(p[!ok], collapse = " "))
+            cat("renv library complete:", .libPaths()[1], "\n")'
 
 echo "Finished initializing renv(): $(date '+%Y-%m-%d_%H-%M-%S')"

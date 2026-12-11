@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # Runs the D-BEN workflow on UBELIX as a chain of SLURM jobs and reports the timing of each step:
+#   00  analysis/00_init_renv.sh        only in a run worktree (see below): restores its renv library (from the renv
+#                                       cache) and checks it, on a compute node; all other steps wait for it
 #   01  analysis/01_prepare_drivers.sh  array over longitude chunks: tidy climate and drivers of all
 #                                       simulations in settings$simulations of analysis/01_prepare_drivers.R
 #   02  analysis/02_run_simulations.sh  per simulation, array over the same chunks: task i starts as soon
@@ -18,15 +20,17 @@
 # project (this checkout) can be edited and committed while the run is queued and running (step 02 reads the
 # code and parameters when each task starts). main.sh creates the worktree (or reuses it), links the data that is
 # not in git (data/drivers_biomeEP, data/outputs_biomeEP, data/whc_stocker_2023, data/luh2_DBEN, data/validation,
-# analysis/logs) to those of this checkout, so that all outputs and logs end up here, restores the renv library
-# (from the renv cache), and submits from there. Only committed changes are part of the run: commit first.
+# analysis/logs) to those of this checkout, so that all outputs and logs end up here, and submits from there, with
+# the renv library of the worktree restored by the first job (step 00). Only committed changes are part of the run:
+# commit first.
+# main.sh does not run R: the packages of the renv cache are built with -march=native on the compute nodes (AMD
+# EPYC with AVX-512) and crash on the submit nodes ("Illegal instruction").
 # Remove the worktree once all its jobs have ended: bash analysis/main.sh remove-worktree ../DBEN_global_run_<commit>
 # A job whose dependency failed is cancelled (--kill-on-invalid-dep), so nothing stays pending forever;
 # resubmit the failed array tasks from the worktree (cd ../DBEN_global_run_<commit>; sbatch --array=7
 # analysis/02_run_simulations.sh D1) and then the remaining steps (STEPS="03 04" bash analysis/main.sh D1 from
 # this checkout, with RUN_COMMIT=<commit> if it has moved on).
-# main.sh only submits (takes seconds, plus the renv restore of a new worktree): run it with bash on the login
-# node, not with sbatch.
+# main.sh only submits (takes seconds): run it with bash on the login node, not with sbatch.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
 #         bash analysis/main.sh D1                     # steps 01 to 04 for D1 (05: only for D2)
@@ -135,6 +139,7 @@ if [[ $WORKTREE == 1 ]]; then
   if [[ $DRY_RUN == 1 ]]; then
     echo "worktree (not created with DRY_RUN=1): ${wt}" >&2
     RUN_COMMIT=$commit
+    INIT_RENV=1
   else
     if [[ -d $wt ]]; then
       [[ $(git -C "$wt" describe --always --dirty --abbrev=7 --exclude '*') == "$commit" ]] ||
@@ -147,16 +152,8 @@ if [[ $WORKTREE == 1 ]]; then
     for d in data/drivers_biomeEP data/outputs_biomeEP data/whc_stocker_2023 data/luh2_DBEN data/validation analysis/logs; do
       [[ -e $main_dir/$d && ! -e $wt/$d ]] && ln -s "$main_dir/$d" "$wt/$d"
     done
-    echo "restoring the renv library of the worktree (from the renv cache)" >&2
-    (cd "$wt" && source analysis/load_modules_ubelix.sh > /dev/null 2>&1 && Rscript -e 'renv::restore(prompt = FALSE)') >&2
-    # renv installs nothing if one package fails (e.g. a GitHub download without GITHUB_PAT): check the library
-    (cd "$wt" && source analysis/load_modules_ubelix.sh > /dev/null 2>&1 &&
-       Rscript -e 'p <- c("rsofun", "tidyverse", "here", "RNetCDF", "ggplot2", "patchwork", "rFIA", "sf")
-                   ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE)
-                   if (!all(ok)) stop("not in the renv library: ", paste(p[!ok], collapse = " "))' > /dev/null 2>&1) ||
-      { echo "the renv library of ${wt} is incomplete (renv::restore failed?): run main.sh again" >&2; exit 1; }
     cd "$wt"
-    WORKTREE=0 RUN_COMMIT=$commit exec bash analysis/main.sh "$@"
+    WORKTREE=0 RUN_COMMIT=$commit INIT_RENV=1 exec bash analysis/main.sh "$@"
   fi
 fi
 
@@ -195,9 +192,16 @@ submit() {
   echo "$id"
 }
 
+# step 00 (run worktree): its renv library, restored and checked on a compute node before all other steps
+id00=""
+if [[ ${INIT_RENV:-0} == 1 ]]; then
+  id00=$(submit 00_init_renv analysis/00_init_renv.sh)
+fi
+after00=(); [[ -n $id00 ]] && after00=(--dependency=afterok:"${id00}")
+
 id01=""
 if has_step 01; then
-  id01=$(submit 01_prepare_drivers --array=1-"${N_CHUNKS}"%10 --export=ALL,N_CHUNKS="${N_CHUNKS}" \
+  id01=$(submit 01_prepare_drivers "${after00[@]}" --array=1-"${N_CHUNKS}"%10 --export=ALL,N_CHUNKS="${N_CHUNKS}" \
     analysis/01_prepare_drivers.sh)
 fi
 
@@ -212,25 +216,25 @@ for sim in "${sims[@]}"; do
   fia=0; has_step 05 && is_d2 "$sim" && (( fia_data == 1 )) && fia=1
   id02=""
   if has_step 02; then
-    dep=(); [[ -n $id01 ]] && dep=(--dependency=aftercorr:"${id01}")
+    dep=("${after00[@]}"); [[ -n $id01 ]] && dep=(--dependency=aftercorr:"${id01}")
     id02=$(submit "02_run_simulations_${sim}" "${dep[@]}" --array=1-"${N_CHUNKS}"%10 \
       --export=ALL,N_CHUNKS="${N_CHUNKS}",RUN_COMMIT="${commit}",SAVE_FIA="${fia}" analysis/02_run_simulations.sh "$sim")
   fi
   for out in $(outputs_of "$sim"); do
     id03=""
     if has_step 03; then
-      prev=${id02:-$id01}
+      prev=${id02:-${id01:-$id00}}
       dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
       id03=$(submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "${out}_${commit}")
     fi
     if has_step 04; then
-      prev=${id03:-${id02:-$id01}}
+      prev=${id03:-${id02:-${id01:-$id00}}}
       dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
       submit "04_plot_NetCDF_${out}" "${dep[@]}" analysis/04_plot_NetCDF.sh "${out}_${commit}" > /dev/null
     fi
   done
   if (( fia == 1 )); then
-    prev=${id02:-$id01}
+    prev=${id02:-${id01:-$id00}}
     dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
     submit "05_benchmark_fia_${sim}" "${dep[@]}" analysis/05_benchmark_fia.sh "${sim}_${commit}" > /dev/null
   fi

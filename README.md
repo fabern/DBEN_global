@@ -22,8 +22,8 @@ cd ~/GitHub/geco-bern/DBEN_global; SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW
 # 3.-7. global run in the background: the analysis steps 01 drivers, 02 simulation, 03 netCDF, 04 maps and, for D2,
 # 05 FIA benchmark, as a chain of SLURM jobs (each step once its input is ready). Commit first: the run is the
 # current commit, and its outputs are named <out>_<commit> (e.g. data/outputs_biomeEP/D1_bee0961/, NetCDF/D1_bee0961/).
-# The jobs run from a git worktree at that commit, ../DBEN_global_run_<commit>/ (main.sh creates it, links the data
-# and restores renv), so this checkout can be edited and committed while the run is queued and running, e.g. to tweak
+# The jobs run from a git worktree at that commit, ../DBEN_global_run_<commit>/ (main.sh creates it and links the data;
+# its first job restores renv there), so this checkout can be edited and committed while the run is queued and running, e.g. to tweak
 # parameters with the transect (3a below). Outputs and logs end up in this checkout.
 cd ~/GitHub/geco-bern/DBEN_global; DRY_RUN=1 bash analysis/main.sh D1                # only print the sbatch commands
 cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1                          # all steps for D1 (05: only D2)
