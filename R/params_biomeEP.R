@@ -181,8 +181,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # with 0.05: 38-40 years. D-BEN's canopy trees died at par_mort * DBH^1.5 with par_mort 0.11 (FIN), 0.15 (BIA).
   #                 TmE     TmD     TrE     TrD     C3G     C4G
   mortrate_d_c  = c(0.05,   0.05,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
+  # mortrate_d_u, A_mort, B_mort: BiomeE defaults (Weng et al. 2015), kept after run 021 (tests in scratch, no run ID):
+  # understory trees die at mortrate_d_u * (1 + A_mort * exp(B_mort * DBH)) / (1 + exp(B_mort * DBH)) + 0.01 per year
+  # (DBH in m): 0.385 at DBH 0, 0.087 at 10 cm. Lower values (mortrate_d_u 0.05 or 0.03, A_mort 2, both) worsened the
+  # score over all observations (0.478 -> 0.479-0.495) and FIA (56 -> 60-67 points; TmE gained) and did not fill the
+  # 2.5-12.7 cm class (FIA 650-1160 stems ha-1 in Vermont, West Virginia, San Juan; model 0-700 depending on the timing
+  # of recruitment waves): the understory seedlings (DBH 0.6 cm) only piled up (Vermont 23000 -> 139000 ha-1), as they
+  # do not grow under the closed canopy (0.01-0.05 cm yr-1, NPP about 0).
   mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
-  A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
+  A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (1+A)/2*mortrate_d_u = mortality of smallest saplings.                      # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
   # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
   # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the

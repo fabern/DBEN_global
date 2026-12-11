@@ -243,6 +243,18 @@ keeping leaves in the dry season costs nothing without plant hydraulics. `kphio`
 (2025) gives 1.13-1.29x the temperate and boreal GPP (not adopted). Left for step 8: one TmE PFT for the boreal
 and the temperate conifers; TmD stands for evergreen broadleaf (SE_China) and larch (Yakutia). Next: step 6.
 
+Status: step 6 done (run 021). The target was the turnover of biomass, not biomass itself, because part of the excess
+comes from NPP (step 4). Wood stayed 52-71 years in the temperate and boreal forests, so `mortrate_d_c` of TmE and TmD
+is 0.05 instead of 0.01 and 0.02 (run 021); now 30-55 years. Score 0.522 -> 0.478, ForC (first 25 cells) 0.445 ->
+0.392, ForC biomass 0.66 -> 0.47, AGB 0.64 -> 0.48, FIA 59 -> 56 points. Understory mortality (`mortrate_d_u`,
+`A_mort`, `B_mort`) keeps the BiomeE defaults: lower values of the first two made the scores slightly and the FIA
+shares clearly worse. Left: the boreal biomass is still too high (Canada boreal 2.2x of ForC) because of its NPP
+(1.8-2.2x). Known limitation: trees of 2.5-12.7 cm DBH are too few, 30-294 per ha in Vermont, West Virginia and San
+Juan, where FIA has 658-1158 in stands of at least 80 years; basal area (28-31 against 30-37 m2 per ha) and the
+classes above 20 cm are close. The canopy is always closed, and seedlings below it have an NPP of about 0, so they
+die or wait at 0.6 cm DBH until a gap opens. This will show in the stem numbers per size class of the D-BEN outputs.
+Next: step 7.
+
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
