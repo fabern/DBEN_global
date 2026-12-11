@@ -5236,8 +5236,8 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "geco-bern",
       "RemoteRepo": "rsofun",
-      "RemoteRef": "644c5cde9d15f83a5f209c57b676bc0aaf7165d9",
-      "RemoteSha": "644c5cde9d15f83a5f209c57b676bc0aaf7165d9"
+      "RemoteRef": "4500de7354269508623d4ea8e9f8b0fcf6023c0a",
+      "RemoteSha": "4500de7354269508623d4ea8e9f8b0fcf6023c0a"
     },
     "rstudioapi": {
       "Package": "rstudioapi",

@@ -369,13 +369,16 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
    rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
    cells depended on R's memory, e.g. on how the cells were spread over processes.
-   **Interception** (rsofun 0930980, pinned: 644c5cd): the canopy holds up to `canopy_storage * LAI` mm of the rain
+   **Interception** (rsofun 0930980, pinned: 4500de7): the canopy holds up to `canopy_storage * LAI` mm of the rain
    of a day (`params_tile$canopy_storage`), which evaporates the same day, at most at the Priestley-Taylor rate of
    the shortwave radiation absorbed by the canopy; it does not reach the soil and is reported in `Evap`.
-   **Starvation and dormancy** (run 010; rsofun: uncommitted): a cohort dies at the end of a year only when its NSC
+   **Starvation and dormancy** (run 010; rsofun 644c5cd): a cohort dies at the end of a year only when its NSC
    is negative (`starvation_nsc_fraction` = 0; rsofun default 0.01 of the maximum leaf C, which killed the TmE
    seedlings of Bonanza Creek), and deciduous cohorts no longer respire, every day of their dormancy, the growth
    respiration of the last day of the growing season (rsofun bug fix).
+   **Minimum dormancy** (run 019; rsofun 4500de7): a deciduous cohort puts out leaves, and counts the GDD for it
+   (`gdd_crit`), only `days_dormant_min` days after its leaf-off (as `Days_thld` of BiomeESS; rsofun default 0:
+   no minimum). TmD has 60: before, it put out new leaves in warm autumns and kept them through the winter.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,

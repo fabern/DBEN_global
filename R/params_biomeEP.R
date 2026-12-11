@@ -10,6 +10,365 @@
 # Do not change values while step 02 runs: array tasks that start later would run with the new values (step 03 then
 # refuses to gather bands that ran with different parameters).
 
+# Find the log of steps during parameter tweaking at the end of this file.
+
+
+params_biomee <- list()
+
+## params_siml ----
+# Spin-up and simulated period of D1: spin-up recycling 1901-1920, then transient 1901-2025.
+params_biomee$params_siml <- list(                             # From documentation: ?rsofun::biomee_gs_leuning_drivers:
+  spinupyears           = 1901,                                # spinupyears            -    Number of spin-up years. Set to 0 for no spinup.
+  recycle               = 20,                                  # recycle                -    Number of first N years of forcing data.frame that are recycled for spin-up.
+  firstyeartrend        = 1901,                                # firstyeartrend         -    Year of first transient year (AD) (optional). Is only used to set years in output data frames. Defaults to 0 if not provided.
+  nyeartrend            = 125,                                 # nyeartrend             -    Number of transient years (optional). Determines the length of simulation output after spin-up. Defaults to number of years contained in the forcing data. (If longer than forcing data, last year of forcing is repeated until the end (spin-down).)
+  steps_per_day         = 1,                                   # steps_per_day          -    Time resolution of the forcing (day-1).
+  do_U_shaped_mortality = TRUE,                                # do_U_shaped_mortality  -    Flag indicating whether U-shaped mortality is used.
+  # update_annualLAImax   = TRUE,                                # update_annualLAImax    -    Flag indicating whether updating LAImax according to mineral N in soil.
+  do_closedN_run        = TRUE,                                # do_closedN_run         -    Flag indicating whether doing N closed runs to recover N balance enforcing 0.2 kg N m-2 in the inorganic N pool.
+  method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
+  method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
+  species_recovery_years = 5,                                  # species_recovery_years -    Every 5 years, the PFTs that died out in the gridcell (and can establish there) are seeded again as in init_cohort, with C and N from the slow soil pool
+                                                               #   (rsofun cc69f70a; as do_RecoverSP, FreqY0 = 5 of BiomeESS). Without it, a PFT that died out (drought) never came back,
+                                                               #   as seedlings come only from the seeds of the cell: Kazakh_steppe, C_Australia, Gobi became bare (tweaking log, run 004)
+  starvation_nsc_fraction = 0,                                 # starvation_nsc_fraction -   At the end of a year, a cohort dies when its NSC is below this fraction of its maximum leaf C (bl_max) (rsofun default 0.01).
+                                                               #   0 (only negative NSC) since run 010 (tweaking log): with 0.01 the TmE seedlings of Bonanza Creek died at the end of
+                                                               #   their 2nd or 3rd year, with NSC just below the threshold, and the cell stayed bare
+  do_daily_diagnostics  = FALSE)                               # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
+                                                               #   FALSE: the D-BEN outputs do not need it (cleaf, lai: leafC_max, Aleaf_max of the
+                                                               #   cohorts); step 02 sets it to TRUE with SAVE_RAW=1 (raw output and plots)
+# D2, D3: derived from those of D1 in step 02 (R/prepare_BiomeEP_drivers_LULUC.R: D3 as clear-cut of half of
+#         the forest on 1 Jan 1950 in the run D1D3; D2 with the LUH2 land-use change, from 1700 or D2_<year>)
+
+# Task 0.2.X: params_soil: actually not needed for BiomeE, only for pmodel
+# paramssoil <- tribble(~layer, ~fsand, ~fclay, ~forg, ~fgravel,
+#                           "top",   0.4,    0.3,    0.1,   0.1,
+#                           "bottom",0.4,    0.3,    0.1,   0.1)
+
+## params_tile ----
+# paramstile    <- rsofun::biomee_gs_leuning_drivers$params_tile[[1]]    # TODO: define this for PROFOUND
+params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers:
+  soiltype       = c(NA),   # NOTE: ***unused***: Integer indicating the type of soil: Sand = 1, LoamySand = 2, SandyLoam = 3, SiltLoam = 4, FrittedClay = 5, Loam = 6, Clay = 7.
+  FLDCAP         = c(NA),   # NOTE: per gridcell, from the whc of Stocker et al. (2023): set_params_biomee(), see "Soil water capacity per gridcell" below # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
+  WILTPT         = c(0.0),  # NOTE: 0: all soil water is plant-available, as the whc of Stocker et al. (2023) (FLDCAP must be larger than WILTPT) # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
+  # soil decomposition (soil C and N pools, Rh, hence NBP; NA gives NaN): the values of the rsofun example drivers
+  # (data-raw/generate_biomee_drivers.R, rsofun::biomee_p_model_drivers)
+  K1             = c(2.0),  # K1             - Fast soil C decomposition rate (year\eqn{^{-1}}).
+  K2             = c(0.05), # K2             - Slow soil C decomposition rate (year\eqn{^{-1}}).
+  K_nitrogen     = c(8.0),  # K_nitrogen     - Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
+  MLmixRatio     = c(0.8),  # MLmixRatio     - Ratio of C and N returned to litters from microbes.
+  etaN           = c(0.025),# etaN           - N loss rate through runoff (organic and mineral) (year\eqn{^{-1}}).
+  LMAmin         = c(0.014), # TODO: hardcoded Selected as 50% of LMA (in kg C) # LMAmin         - Minimum LMA, leaf mass per unit area, kg C m\eqn{^{-2}}.
+  # TODO: ***why are the following parameters per tile and not per species?:
+  #          LMAmin, fsc_fine, fsc_wood, GR_factor, l_fract, retransN, f_initialBSW, f_N_add, tf_base
+  fsc_fine       = c(1),    # NOTE: ***unused*** (with do_closedN_run = TRUE, fsc_fine has no effect on vegetation) # fsc_fine       - Fraction of fast turnover carbon in fine biomass.
+  fsc_wood       = c(0),    # NOTE: ***unused*** (with do_closedN_run = TRUE, fsc_wood has no effect on vegetation) # fsc_wood       - Fraction of fast turnover carbon in wood biomass.
+  GR_factor      = c(NA),   # NOTE: ***unused***: # GR_factor      - Growth respiration factor.
+  l_fract        = c(0),    # NOTE: neglect retranslocated C (NOTE: or could we calibrate it?)              # l_fract        - Fraction of the carbon retained after leaf drop.
+  retransN       = c(0),    # NOTE: neglect retranslocated N should not matter since N is assumed abundant. # retransN       - Retranslocation coefficient of nitrogen.
+  f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
+  f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
+  tf_base        = c(1.75), # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix), and growth) 1.5 since run 002, 1.75 since run 014 (tweaking log)
+  canopy_storage = c(0.15))  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
+
+## params_species ----
+# PFTs of the D-BEN Phase 1 site simulations with BiomeE (https://github.com/geco-bern/DBEN, commit ec02eb8,
+# analysis/01_DBEN_biomee_{FIN,BIA,BCI}.R), named by the PFT types of BiomeESS (TmE, TmD, TrE, TrD, C3G, C4G)
+# and numbered by their D-BEN PFT (the C4 grass, PFT8 at BCI, is renumbered to 9):
+#   PFT2_TmE  Picea abies, shade-tolerant needleleaf evergreen             (D-BEN FIN)
+#   PFT3_TmD  broadleaf deciduous                                          (D-BEN BIA, mix of shade-tolerant and -intolerant)
+#   PFT5_TrE  tropical broadleaf evergreen                                 (D-BEN BCI, mix of shade-tolerant and -intolerant)
+#   PFT7_TrD  tropical broadleaf deciduous                                 (D-BEN BCI)
+#   PFT8_C3G  C3 grass                                                     (D-BEN BIA)
+#   PFT9_C4G  C4 grass                                                     (D-BEN BCI)
+# D-BEN's pairs of a shade-intolerant and a shade-tolerant PFT are merged: with the P-model, leaf N (LNbase) does
+# not set the photosynthetic capacity as in D-BEN (Vmax), so the shade-intolerant PFT lost its faster growth in
+# full light.
+#   PFT3_TmD: D-BEN PFT3_TmD (Betula pendula) and PFT4_TmD (Carpinus betulus/Tilia cordata). The values of PFT4_TmD
+#     (mortrate_d_c 0.02, rho_wood 350, LNbase 0.7e-3; PFT3_TmD: 0.03, 320, 0.8e-3), the climatic range of PFT3_TmD
+#     (which includes that of PFT4_TmD: Tc -17 to 15.5, GDD5 >= 1200).
+#   PFT5_TrE: D-BEN PFT5_TrE and PFT6_TrE. The values of PFT6_TrE (mortrate_d_c 0.02, LNbase 0.6e-3; PFT5_TrE:
+#     0.04, 0.8e-3), except LAI_light 3.8 of PFT5_TrE (PFT6_TrE: 4.0).
+# All PFTs are initialised in every gridcell (init_cohort) where their bioclimatic limits allow them to establish
+# (tkmin_surv, tkmin_est, tkmax_est, gdd5min_est below), and compete. Scalars apply to all PFTs.
+# Differences to the D-BEN runs (older rsofun):
+#   - tk_crit, tk_crit_on: D-BEN's tc_crit, tc_crit_on (deg C) converted to K. (D-BEN compared the deg C values
+#     with temperatures in K, so its deciduous PFTs never shed their leaves.)
+#   - LAI_light: D-BEN's lAImax. (D-BEN overwrote lAImax every year with LAI_light = 3.5 for all PFTs;
+#     rsofun 722d0c5 ignores lAImax.)
+#   - mortrate_d_c: D-BEN's value per PFT. D-BEN used it only for grasses; its canopy trees died at
+#     par_mort * DBH^1.5 with one value per site (BCI 0.105, BIA 0.15, FIN 0.11). In rsofun 722d0c5 mortrate_d_c
+#     takes the place of par_mort, so the trees here die more slowly than in D-BEN.
+#   - pt = 1 (C4) has no effect with method_photosynth = "pmodel" (rsofun 722d0c5 runs the P-model with c4 = .false.).
+#   - P-model parameters (D-BEN's rsofun hard-coded its own): kphio, beta, kc_jmax as before Paredes et al. (2025),
+#     kphio_par_a, kphio_par_b, rd_to_vcmax of the previous DBEN_global setup (see below)
+#   - kept from the previous DBEN_global setup: A_mort, B_mort, and parameters that are unused (NA).
+params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers and ?rsofun::biomee_p_model_drivers:
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  species       = c("PFT2_TmE", "PFT3_TmD", "PFT5_TrE", "PFT7_TrD", "PFT8_C3G", "PFT9_C4G"), # NOTE: ensure this ordering is kept everywhere
+
+  # Plant type:
+  lifeform      = c(1,      1,      1,      1,      0,      0),     # lifeform:  Integer set to 0 for grasses and 1 for trees.
+  phenotype     = c(1,      0,      1,      0,      0,      0),     # phenotype: Integer set to 0 for deciduous and 1 for evergreen.
+  pt            = c(0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4 (NOTE: no effect with pmodel)
+  # Root parameters
+  alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
+  rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
+  # root_r of TmD 1.5E-4 since run 016 (tweaking log): thinner roots give TmD the same root area (water uptake) for
+  # about half the C (SRA = 2 / (root_r * rho_FR)). Angiosperms evolved thinner fine roots with more length per C than
+  # the older lineages incl. conifers (Comas et al. 2012, Int. J. Plant Sci. 173, 584-595; Ma et al. 2018, Nature 555,
+  # 94-97); the factor 2 is tuned (FIA shares of the transect), not measured.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  root_r        = c(2.9E-4, 1.5E-4, 2.9E-4, 2.9E-4, 2.9E-4, 2.9E-4), # root_r:    Radius of the fine roots, in m.
+  # root_zeta: used with pmodel only by the water limitation (soilm_thetastar, soilm_betao): root fractions of the
+  #   soil layers (0-0.05, 0.05-0.5, 0.5-2 m), which weight their water in the GPP stress and share the water of a
+  #   layer among the cohorts. Vertical root distribution of the biome of each PFT, Jackson et al. (1996, Oecologia
+  #   108, 389-411, cumulative root fraction 1 - beta^(depth in cm)): root_zeta = -1 / ln(beta) cm. Boreal forest
+  #   (beta 0.943, 0.17 m; TmE is Picea abies of D-BEN FIN; temperate conifer forest: 0.976, 0.41 m), temperate deciduous
+  #   forest (0.966), tropical evergreen (0.962) and deciduous forest (0.961), temperate grassland (0.943), tropical
+  #   grassland/savanna (0.972 NOTE: this includes trees). 95% of the roots are above 3 root_zeta
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  root_zeta     = c(0.41,   0.29,   0.26,   0.25,   0.17,   0.35),  # root_zeta: e-folding parameter of root vertical distribution, in m.
+  Kw_root       = NA,                  # NOTE: ***unused in pmodel*** Kw_root:   Fine root water conductivity (mol m\eqn{^{-2}} s\eqn{^{-1}} MPa\eqn{^{-1}}).
+  leaf_size     = NA,                  # NOTE: ***unused*** leaf_size: Characteristic leaf size.
+  # Photosynthesis parameters
+  Vmax          = NA,                  # NOTE: ***unused*** Vmax:          Max RuBisCo rate, in mol m\eqn{^{-2}} s\eqn{^{-1}}. # Table 1: 10.5194/gmd-15-8153-2022
+  Vannual       = NA,                  # NOTE: ***unused*** Vannual       # Vannual:       Annual productivity per unit area at full sun (kg C m\eqn{^{-2}} year\eqn{^{-2}}).
+  wet_leaf_dreg = NA,                  # NOTE: ***unused in pmodel*** wet_leaf_dreg: Wet leaf photosynthesis down-regulation.
+  m_cond        = NA,                  # NOTE: ***unused in pmodel*** m_cond:        Factor of stomatal conductance.
+  alpha_phot    = 0.06,                # NOTE: ***unused in pmodel***     # alpha_phot:    Photosynthesis efficiency.
+  gamma_L       = NA,                  # NOTE: ***unused*** gamma_L:       Leaf respiration coefficient, in year\eqn{^{-1}}.
+  gamma_LN      = 70.5,                # NOTE: ***unused in pmodel*** gamma_LN:      Leaf respiration coefficient per unit N.
+  gamma_SW      = 0.08,                # gamma_SW:      Sapwood respiration rate, in kg C m\eqn{^{-2}} year\eqn{^{-1}}.
+  gamma_FR      = 12.0,                # gamma_FR:      Fine root respiration rate, kg C kg C\eqn{^{-1}} year\eqn{^{-1}}.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  # tk_crit of TmD 10 deg C since run 017 (tweaking log), the rsofun / BiomeE default (283.16 K): with D-BEN's 15 deg C
+  # (never active in D-BEN, see above), the smoothed temperature (tk_pheno) fell below it in summer cold spells: leaf-off
+  # in Jun-Aug in 53-97% of the years 1991-2020 in the European, Vermont, Bartlett and boreal cells, then leaf-on at the
+  # next warm spell (120 GDD since leaf-off, tk_pheno > 12 deg C), also in autumn; such leaves stay until the next
+  # leaf-off (gdd > gdd_crit + 600 since the last one): TmD kept its leaves in 60-87% of the winters (emulation on the
+  # transect drivers). With 10 deg C: summer leaf-off only in the boreal cells, Bern and Niwot Ridge (3-33%).
+  tk_crit       = c(NA,     10,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
+  tk_crit_on    = c(NA,     12,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
+  # gdd_crit of TmD 200 since run 018 (tweaking log): GDD count from leaf-off, so with 120 two warm weeks after leaf-off
+  # in autumn sufficed for new leaves (with tk_crit 10 deg C still in 0-37% of the years, most in the warmest cells:
+  # Walker Branch, Morgan Monroe, E_USA), which stay until the next leaf-off; with 200 in 0-10% (except Niwot Ridge).
+  # Spring leaf-on 0-6 days later (Morgan Monroe day 95, Hainich 122, Bartlett 143; emulation on the transect drivers).
+  gdd_crit      = c(NA,     200,    NA,     120,    80,     80),    # gdd_crit:      Critical value of GDD5 for turning ON growth season.
+  # days_dormant_min of TmD 60 since run 019 (tweaking log; rsofun 4500de7), as Days_thld of BiomeESS (Weng): leaf-on,
+  # and the GDD for it (gdd_crit), only 60 days after leaf-off. With tk_crit 10 deg C and gdd_crit 200 TmD still put
+  # out new leaves after leaf-off in warm autumns and kept them through the winter (Morgan Monroe: 2 of the 30
+  # winters 1991-2020; emulation on the transect drivers: 0-10% of the years in the temperate cells). 0: no minimum.
+  days_dormant_min = c(NA,  60,     NA,     0,      0,      0),     # days_dormant_min: Minimum dormancy after leaf-off before leaf-on (and the GDD for it), in days.
+  betaON        = NA,                  # NOTE: ***unused*** betaON  # betaON:        Critical soil moisture for phenology onset.
+  betaOFF       = NA,                  # NOTE: ***unused*** betaOFF # betaOFF:       Critical soil moisture for phenology offset.
+  # Allometry parameters (D-BEN: the same for all PFTs)
+  alphaHT       = 36,                  # alphaHT: Coefficient for allometry (height = alphaHT * DBH_m ** thetaHT), in m m\eqn{^{-thetaHT}}.
+  thetaHT       = 0.5,                 # thetaHT: Coefficient for allometry (height = alphaHT * DBH_m ** thetaHT), in m m\eqn{^{-thetaHT}}.
+  alphaCA       = 150,                 # alphaCA: Coefficient for allometry (projected crown area = pi * (alphaCA * DBH_m) ** thetaCA), in m\eqn{^{2/thetaCA-1}}.
+  thetaCA       = 1.5,                 # thetaCA: Coefficient for allometry (projected crown area = pi * (alphaCA * DBH_m) ** thetaCA), unitless.
+  alphaBM       = NA,                  # NOTE: ***unused*** alphaBM      # alphaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), in kg C m\eqn{^{-thetaBM}}.
+  thetaBM       = 2.5,                 # NOTE: = 2 + thetaHT    # thetaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), unitless.
+  # Reproduction parameters
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  seedlingsize  = c(0.05,   0.05,   0.05,   0.05,   0.01,   0.02),  # seedlingsize Initial size of seedlings, in kg C per individual.
+  maturalage    = c(5,      5,      5,      5,      0,      0),     # maturalage  Age at which trees can reproduce (years).
+  v_seed        = c(0.1,    0.1,    0.1,    0.1,    0.1,    0.3),   # v_seed      Fraction of G_SF to G_F.
+  # Mortality parameters
+  mortrate_d_c  = c(0.01,   0.02,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
+  mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
+  A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
+  B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
+  # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
+  # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the
+  # first 20 simulation years): mean temperature of the coldest month (Tc) and growing degree days above 5 deg C
+  # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
+  # four limits.
+  #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
+  #   PFT3_TmD   BoBS + TeBS (the only temperate deciduous):  Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
+  #   PFT5_TrE   TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
+  #   PFT8_C3G   C3:                                          Tc <= 15.5
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  tkmin_surv    = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
+  tkmin_est     = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
+  tkmax_est     = c(22,     15.5,   NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
+  gdd5min_est   = c(600,    350,    NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
+  # Leaf parameters
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  LMA           = c(0.14,   0.025,  0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
+  LAI_light     = c(3.5,    3.2,    3.8,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
+  rho_wood      = c(300,    350,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
+      # NOTE: improvement could use PFT specificatioin: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
+      # NOTE: improvement could use PFT specificatioin:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
+      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal evergreen needleleaf",   1,          1,         0,   0.14,   4.8,              300,      30,       273 + -80, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal deciduous broadleaf",    1,          0,         0,   0.025,  4.5,              350,      30,       273 +  15, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Tropical evergreen broadleaf",            1,          1,         0,   0.07,   4.8,              360,      30,       273 +  15, 0,
+      # NOTE: improvement could use PFT specificatioin:   "Tropical drought deciduous broadleaf",    1,          0,         0,   0.03,   4.5,              250,      30,       273 +  15, 0.2,
+      # NOTE: improvement could use PFT specificatioin:   "Boreal deciduous needleleaf",             1,          0,         0,   0.03,   4.0,              300,      30,       273 +  15, 0.0,
+      # NOTE: improvement could use PFT specificatioin:   "Cold shrub",                              1,          0,         0,   0.025,  3.0,              360,      20,       273 +  15, 0.1,
+      # NOTE: improvement could use PFT specificatioin:   "Arid shrub",                              1,          0,         0,   0.03,   3.0,              360,      20,       273 +  15, 0.1,
+      # NOTE: improvement could use PFT specificatioin:   "C3 grass",                                0,          0,         0,   0.025,  2.5,              90,       10,       273 +  5,  0.2,
+      # NOTE: improvement could use PFT specificatioin:   "C4 grass",                                0,          0,         1,   0.025)  2.5,              90,       10,       273 +  5,  0.2,
+  LNbase        = c(0.5,    0.7,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
+  leafLS        = NA,                  # NOTE: ***unused*** leafLS:
+  CNleafsupport = 80,                  # CNleafsupport: TODO
+  taperfactor   = 0.75,                # taperfactor:
+  lAImax        = NA,                  # NOTE: ***unused***
+  tauNSC        = 3,                   # calibrate. tauNSC
+  fNSNmax       = 5,                   # fNSmax:        Multiplier for NSNmax as sum of potential bl and br.
+  phiCSA        = 0.25E-4,             # phiCSA:        Ratio of sapwood area to leaf area.
+  # C/N ratios for plant pools
+  CNleaf0       = NA,                  # NOTE: ***unused*** CNleaf0:           TODO
+  CNsw0         = 350,                 # CNsw0:             TODO
+  CNwood0       = 350,                 # CNwood0:           TODO
+  CNroot0       = 40,                  # CNroot0:           TODO
+  CNseed0       = 20,                  # CNseed0:           TODO
+  Nfixrate0     = 0,                   # Nfixrate0:         Reference N fixation rate (kg N kg C\eqn{^{-1}} root).
+  NfixCost0     = 0,                   # # NOTE: ***decativated if Nfixrate0 == 0 *** NfixCost0:         Carbon cost of N fixation (kg C kg N\eqn{^{-1}}).
+  internal_gap_frac = 0.1,             # internal_gap_frac: TODO
+  # calibratable params
+  # phiRL of TmE and TmD 1.5 since run 015 (tweaking log): with 3.5, the fine roots of the temperate cells were
+  # 620-660 g dry mass m-2, about twice the observed means of Norway spruce (297), Scots pine (277) and beech (389)
+  # (Finer et al. 2007, Plant Biosystems 141, 394-405). TrE, TrD stay at 3.5:
+  # their fine roots are then about 3.6 Mg C ha-1, below the mean of 47 tropical rainforest plots, 5.57 Mg C ha-1 in
+  # 0-30 cm (lowland 0.85-24.3; Huaraca Huasco et al. 2021, Global Change Biology 27, 3657-3680); 1.5 would give about
+  # 1.5 Mg C ha-1. Grasses: 3.5.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  phiRL         = c(1.5,    1.5,    3.5,    3.5,    3.5,    3.5),   # phiRL:     Ratio of fine root to leaf area.
+  # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
+  # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
+  # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
+  # i.e. at high temperature and VPD or low CO2, which left the hottest cells bare (Amazon, N_Australia). kphio_par_a,
+  # kphio_par_b stay those of Paredes et al. (2025): on that transect they gave the lowest GPP in the cold cells.
+  # kphio of TrE 0.06 since run 012 (tweaking log): the light use (GPP per PPFD) of the wet tropical forests (Amazon,
+  # Borneo, Paracou) is 0.22-0.26 g C mol-1 observed, but 0.16-0.17 simulated as in all other forests, so their GPP was
+  # 0.62-0.77 of ForC; the P-model has no diffuse light, which raises the light use under clouds. Not for TrD (savannas).
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  kphio         = c(0.05,   0.05,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
+  kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
+  beta          = 146,                 # Stocker et al., 2020   # beta :     ...
+  rd_to_vcmax   = 0.014,               # Aitken et al., 2015    # rd_to_vcmax:     ...
+  kc_jmax       = 0.41,                # Stocker et al., 2020   # kc_jmax:     ...
+  # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
+  # stress function of the P-model (Stocker et al., 2020) of the plant-available water of the root zone (root_zeta)
+  # in mm, out of the capacity (FLDCAP - WILTPT) * 2000 mm (per gridcell, see below). As the P-model without BiomeE
+  # (Stocker et al., 2020): 0.6 * 240 mm and 0
+  soilm_thetastar = 144,               # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
+  soilm_betao     = 0,                 # soilm_betao:     GPP reduction factor at zero plant-available water (-)
+)
+
+## init_cohort ----
+# initcohort    <- rsofun::biomee_gs_leuning_drivers$init_cohort[[1]]    # TODO: define this for PROFOUND
+# one initial cohort of each PFT (scalars apply to all of them)
+params_biomee$init_cohort <- tibble::tibble(                   # From documentation: ?rsofun::biomee_gs_leuning_drivers:
+  # init_n_cohorts = 1, # TODO remove this later
+  init_cohort_species = seq_len(nrow(params_biomee$params_species)), # init_cohort_species - Index of a species described in param_species.
+  init_cohort_nindivs = 0.05,          # init_cohort_nindivs - Initial individual density, in individuals per m\eqn{^{2}}.
+  init_cohort_bl      = 0,             # init_cohort_bl      - Initial biomass of leaf, in kg C per individual.
+  init_cohort_br      = 0,             # init_cohort_br      - Initial biomass of fine root, in kg C per individual.
+  init_cohort_bsw     = 0.05,          # init_cohort_bsw     - Initial biomass of sapwood, in kg C per individual.
+  init_cohort_bHW     = 0,             # init_cohort_bHW     - Initial biomass of heartwood, in kg C per individual.
+  init_cohort_seedC   = 0,             # init_cohort_seedC   - Initial biomass of seed, in kg C per individual.
+  init_cohort_nsc     = 0.05)          # init_cohort_nsc     - Initial non-structural biomass, in kg C per individual.
+
+## init_soil ----
+params_biomee$init_soil <- tibble::tibble(                     # From documentation: ?rsofun::biomee_gs_leuning_drivers:
+  init_fast_soil_C = 0.01,                                     # init_fast_soil_C - Initial fast soil carbon, in kg C m\eqn{^{-2}}.
+  init_slow_soil_C = 0.001,                                    # init_slow_soil_C - Initial slow soil carbon, in kg C m\eqn{^{-2}}.
+  init_Nmineral    = 0.015,                                    # init_Nmineral    - Mineral nitrogen pool, in kg N m\eqn{^{-2}}.
+  N_input          = 8e-04)                                    # N_input          - Annual nitrogen input to soil N pool, in kg N m\eqn{^{-2}} year\eqn{^{-1}}.
+
+## Soil water capacity per gridcell ----
+# The soil of BiomeE is 2 m deep (layers of 0.05, 0.45 and 1.5 m) and holds (FLDCAP - WILTPT) * 2000 mm of
+# plant-available water. With WILTPT = 0: FLDCAP = whc / 2000 mm, at most FLDCAP_max, from the rooting zone water
+# storage capacity whc of Stocker et al. (2023, Nat. Geosci. 16, 250-256), aggregated to 0.5 deg by
+# data-raw/proc_whc_stocker.sh (mean of the 0.05 deg values). Median whc 211 mm (FLDCAP 0.105); 75 of the 67420
+# cells of the drivers have whc > 2000 mm (after filling). Gridcells without whc (2467 cells: deserts, Arctic, coasts,
+# gaps) take the whc of the nearest cell with one.
+params_soil_whc <- list(
+  file       = here::here("data", "whc_stocker_2023", "whc_stocker2023_0.5deg.nc"),
+  var        = "whc",
+  depth_mm   = 2000,      # soil depth of BiomeE (sum of the layer thicknesses), mm
+  FLDCAP_max = 1.0)
+
+## forcing ----
+# VPD of the forcing (set_params_biomee(); recorded with the outputs). rsofun's P-model expects the daytime mean
+# (rsofun ?p_model_drivers: "Daytime average vapour pressure deficit"), for the acclimation of chi and for the
+# transpiration of BiomeE (1.6 GPP VPD / (ca (1 - chi))):
+#   "24h"        column vpd of the drivers: the 24-hour mean of the 6-hourly CRU-JRA values (runs up to 005)
+#   "radiation"  column vpd_day of the drivers: the daytime mean, the 6-hourly values weighted by radiation
+#                (data-raw/proc_crujra_daily.sh; 1.0-1.3x the daytime VPD of FluxDataKit towers, median 1.1)
+#   "tmax"       estimate from temp, tmax and vpd (daytime_vpd(); run 006: 1.4-2.0x the towers, too high)
+params_forcing <- list(
+  vpd = "radiation")   # since run 008 (tweaking log)
+
+# Daytime mean VPD (Pa) from the 24-hour mean temperature temp (deg C), daily maximum tmax (deg C) and 24-hour mean
+# VPD vpd (Pa): the vapour pressure e = esat(temp) - vpd held over the day, the daytime mean temperature that of a
+# sinusoidal diurnal cycle, temp + 2/pi (tmax - temp), esat of the Magnus formula of data-raw/proc_crujra_daily.sh;
+# at least the 24-hour mean.
+daytime_vpd <- function(temp, tmax, vpd){
+  esat  <- \(tc) 611.0 * exp(17.27 * tc / (tc + 237.3))
+  e     <- pmax(esat(temp) - vpd, 0)
+  t_day <- temp + 2 / pi * pmax(tmax - temp, 0)
+  pmax(esat(t_day) - e, vpd)
+}
+
+# whc (mm) of gridcells at (lon, lat), the centres of cells of the 0.5 deg grid of params_soil_whc$file; cells
+# without a value take that of the nearest cell with one (great-circle distance)
+whc_of_cells <- function(lon, lat, file = params_soil_whc$file, var = params_soil_whc$var){
+  if (!file.exists(file)) stop("missing ", file, ": run data-raw/proc_whc_stocker.sh")
+  nc <- ncdf4::nc_open(file); on.exit(ncdf4::nc_close(nc))
+  glon <- as.vector(ncdf4::ncvar_get(nc, "lon")); glat <- as.vector(ncdf4::ncvar_get(nc, "lat"))
+  x    <- ncdf4::ncvar_get(nc, var)                                   # [lon, lat]
+  i <- match(round(lon, 3), round(glon, 3)); j <- match(round(lat, 3), round(glat, 3))
+  if (anyNA(i) || anyNA(j)) stop("gridcells not on the grid of ", file, ": ",
+                                  paste(utils::head(paste(lon, lat)[is.na(i) | is.na(j)], 5), collapse = ", "))
+  whc <- x[cbind(i, j)]
+  if (anyNA(whc)) {
+    ok   <- which(!is.na(x), arr.ind = TRUE)
+    vlon <- glon[ok[, 1]] * pi / 180; vlat <- glat[ok[, 2]] * pi / 180; vx <- x[ok]
+    for (k in which(is.na(whc))) {
+      cosd   <- sin(lat[k] * pi / 180) * sin(vlat) + cos(lat[k] * pi / 180) * cos(vlat) * cos(vlon - lon[k] * pi / 180)
+      whc[k] <- vx[which.max(cosd)]                                  # largest cosine = smallest distance
+    }
+  }
+  whc
+}
+
+# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun), FLDCAP
+# per gridcell (from site_info$lon, $lat), and the VPD of params_forcing
+set_params_biomee <- function(drivers){
+  stopifnot(params_forcing$vpd %in% c("24h", "radiation", "tmax"))
+  if (params_forcing$vpd != "24h") {
+    need <- if (params_forcing$vpd == "radiation") "vpd_day" else "tmax"
+    drivers$forcing <- lapply(drivers$forcing, \(f) {
+      if (!need %in% names(f)) stop("params_forcing$vpd = \"", params_forcing$vpd, "\" needs the column ", need,
+                                    " in the forcing (drivers of step 01, from data-raw/proc_crujra_daily.sh)")
+      dplyr::mutate(f, vpd = if (params_forcing$vpd == "radiation") vpd_day else daytime_vpd(temp, tmax, vpd))
+    })
+  }
+  for (nm in names(params_biomee)) drivers[[nm]] <- rep(list(tibble::as_tibble(params_biomee[[nm]])), nrow(drivers))
+  whc    <- whc_of_cells(purrr::map_dbl(drivers$site_info, "lon"), purrr::map_dbl(drivers$site_info, "lat"))
+  FLDCAP <- pmin(whc / params_soil_whc$depth_mm + params_biomee$params_tile$WILTPT, params_soil_whc$FLDCAP_max)
+  drivers$params_tile <- purrr::map2(drivers$params_tile, FLDCAP, \(p, f) dplyr::mutate(p, FLDCAP = f))
+  dplyr::relocate(drivers, dplyr::any_of(c("sitename", "site_info", names(params_biomee), "forcing")))
+}
+
+# What a run of step 02 used, stored with its D-BEN outputs (attribute "provenance"): these parameters, the
+# whc file of FLDCAP (with its MD5 sum), the forcing settings, the rsofun commit, and the commit of this project
+# ("-dirty": with uncommitted changes; NA: git not available)
+biomee_provenance <- function(){
+  desc <- utils::packageDescription("rsofun")
+  git  <- tryCatch(system2("git", c("-C", here::here(), "describe", "--always", "--dirty", "--abbrev=12"),
+                           stdout = TRUE, stderr = FALSE),
+                   error = \(e) NA_character_, warning = \(w) NA_character_)
+  whc  <- c(file = basename(params_soil_whc$file), params_soil_whc[names(params_soil_whc) != "file"],
+            md5 = unname(tools::md5sum(params_soil_whc$file)))
+  list(params_biomee = params_biomee, soil_whc = whc, forcing = params_forcing, rsofun = desc$RemoteSha %||% desc$Version,
+       git = git[1])
+}
+
 #### Parameter tweaking log
 # Manual tweaking of the PFT parameters, checked with the transect test against the observations of data/validation/
 # (analysis/02a_testrun_transect.R: ForC, FluxDataKit, ORNL NPP, FIA) and with global simulations (step 02, maps of step 04).
@@ -242,356 +601,26 @@
 #     defaults): 0.537, 64. On top of 018: TmD mortality 0.01 (as TmE): 0.516, 62; TmD kphio 0.06: 0.530, 57 (TmD
 #     25-38% in Europe, Vermont 1%).
 #   - Next: minimum dormancy as in BiomeESS (rsofun), then an advantage of TmD over TmE that is not an artefact.
+# 019_0dff7ba-dirty (2026-12-11, rsofun 4500de7, 0.6 min on 50 cores): days_dormant_min of TmD 0 -> 60 days (new in
+#   rsofun 4500de7, re-pinned from 644c5cd; with 0 identical to 018), vs. 018
+#   - Scores: all 0.514 -> 0.508; ForC (first 25 cells) 0.421 -> 0.418; FIA 64 -> 69 points; ForC AGB 0.62 -> 0.61, GPP
+#     0.20 -> 0.20, NPP 0.43 -> 0.43, Rh 0.67 -> 0.66, biomass 0.64 -> 0.63; towers GPP 0.43 -> 0.42, ET 0.30 -> 0.30.
+#     Biomes: boreal 0.71 -> 0.70, temperate 0.30 -> 0.30, mediterranean 0.37 -> 0.35, desert 0.54 -> 0.52.
+#   - Why: as Days_thld of BiomeESS (Weng), no leaf-on and no GDD for it in the first 60 days after leaf-off, so no new
+#     leaves in warm autumns (see days_dormant_min): Morgan Monroe had leaves in January in 2 -> 0 of the 30 years.
+#   - TmD share (FIA): Vermont 0 -> 1% (78%), West Virginia 24 -> 3% (91%); E_USA 55 -> 24%, Morgan Monroe 52 -> 23%,
+#     Walker Branch 44 -> 50%, Puechabon 21 -> 30%, Spain 19 -> 3%; Niwot Ridge 99%, SE_China 100%. US-MMS: winter GPP
+#     0.58 -> 0.85 g C m-2 d-1 (observed -0.04; TmE 77%), green-up week 13 -> 12 (18).
+#   - Sweeps (scratch, not logged), with 60 days: gdd_crit 120 / 80 / 50 / 0: all 0.513 / 0.503 / 0.524 / 0.521, FIA
+#     64 / 56 / 64 / 64 points (below ~120 GDD leaf-on waits for tk_crit_on 12 deg C); tk_crit_on 10 / 8 (gdd_crit
+#     120): FIA 61 / 63, TmD up in Europe and Puechabon, not in Vermont, Bartlett; leaf-on earlier than at the towers.
+#   - Why TmE wins (canopy trees, per crown area): TmD GPP 62-79% of TmE in the same cell (Vermont 0.93 vs 1.43 kg C
+#     m-2 yr-1, Hainich 1.03 vs 1.45), equal CUE (0.48-0.50), leaf + root costs only ~0.13 lower. Alone at the deciduous
+#     towers (US-MMS, DE-Hai, US-Bar; tower years), TmD has leaf-on and -off within 2 weeks of observed, but a summer
+#     peak of 7.9-8.2 g C m-2 d-1 (observed 10.0-12.7), so 66-79% of the annual GPP; TmE alone has the same low peak
+#     and matches the annual GPP (0.93-1.14x) only by an early green-up (week 10-15, observed 18-20).
+#   - Next: the summer light use of TmD. On top of 019 (scratch): kphio of TmD 0.06 / 0.055: all 0.522 / 0.511, FIA
+#     59 / 64 points (0.06: TmD West Virginia 40%, E_USA 64%, Morgan Monroe 47%, Hainich 16%, but also Spain 34%,
+#     Puechabon 49%; SE_China GPP 1.17 -> 1.40x of ForC, Yakutia AGB 1.05 -> 1.66x; Vermont, Bartlett stay TmE; TmD
+#     alone at the towers 0.80-0.95 of the annual GPP); LAI_light of TmD 4.5: all 0.548, FIA 69 (no TmD gain).
 ####
-
-
-params_biomee <- list()
-
-## params_siml ----
-# Spin-up and simulated period of D1: spin-up recycling 1901-1920, then transient 1901-2025.
-params_biomee$params_siml <- list(                             # From documentation: ?rsofun::biomee_gs_leuning_drivers:
-  spinupyears           = 1901,                                # spinupyears            -    Number of spin-up years. Set to 0 for no spinup.
-  recycle               = 20,                                  # recycle                -    Number of first N years of forcing data.frame that are recycled for spin-up.
-  firstyeartrend        = 1901,                                # firstyeartrend         -    Year of first transient year (AD) (optional). Is only used to set years in output data frames. Defaults to 0 if not provided.
-  nyeartrend            = 125,                                 # nyeartrend             -    Number of transient years (optional). Determines the length of simulation output after spin-up. Defaults to number of years contained in the forcing data. (If longer than forcing data, last year of forcing is repeated until the end (spin-down).)
-  steps_per_day         = 1,                                   # steps_per_day          -    Time resolution of the forcing (day-1).
-  do_U_shaped_mortality = TRUE,                                # do_U_shaped_mortality  -    Flag indicating whether U-shaped mortality is used.
-  # update_annualLAImax   = TRUE,                                # update_annualLAImax    -    Flag indicating whether updating LAImax according to mineral N in soil.
-  do_closedN_run        = TRUE,                                # do_closedN_run         -    Flag indicating whether doing N closed runs to recover N balance enforcing 0.2 kg N m-2 in the inorganic N pool.
-  method_photosynth     = "pmodel", #"gs_leuning", # "pmodel"  # code_method_photosynth -    String specifying the method of photosynthesis used in the model, either "pmodel" or "gs_leuning".document()
-  method_mortality      = "dbh",                               # code_method_mortality  -    String indicating the type of mortality in the model. One of the following: "dbh" is size-dependent mortality, "const_selfthin" is constant self thinning (in development), "cstarvation" is carbon starvation, and "growthrate" is growth rate dependent mortality.
-  species_recovery_years = 5,                                  # species_recovery_years -    Every 5 years, the PFTs that died out in the gridcell (and can establish there) are seeded again as in init_cohort, with C and N from the slow soil pool
-                                                               #   (rsofun cc69f70a; as do_RecoverSP, FreqY0 = 5 of BiomeESS). Without it, a PFT that died out (drought) never came back,
-                                                               #   as seedlings come only from the seeds of the cell: Kazakh_steppe, C_Australia, Gobi became bare (tweaking log, run 004)
-  starvation_nsc_fraction = 0,                                 # starvation_nsc_fraction -   At the end of a year, a cohort dies when its NSC is below this fraction of its maximum leaf C (bl_max) (rsofun default 0.01).
-                                                               #   0 (only negative NSC) since run 010 (tweaking log): with 0.01 the TmE seedlings of Bonanza Creek died at the end of
-                                                               #   their 2nd or 3rd year, with NSC just below the threshold, and the cell stayed bare
-  do_daily_diagnostics  = FALSE)                               # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
-                                                               #   FALSE: the D-BEN outputs do not need it (cleaf, lai: leafC_max, Aleaf_max of the
-                                                               #   cohorts); step 02 sets it to TRUE with SAVE_RAW=1 (raw output and plots)
-# D2, D3: derived from those of D1 in step 02 (R/prepare_BiomeEP_drivers_LULUC.R: D3 as clear-cut of half of
-#         the forest on 1 Jan 1950 in the run D1D3; D2 with the LUH2 land-use change, from 1700 or D2_<year>)
-
-# Task 0.2.X: params_soil: actually not needed for BiomeE, only for pmodel
-# paramssoil <- tribble(~layer, ~fsand, ~fclay, ~forg, ~fgravel,
-#                           "top",   0.4,    0.3,    0.1,   0.1,
-#                           "bottom",0.4,    0.3,    0.1,   0.1)
-
-## params_tile ----
-# paramstile    <- rsofun::biomee_gs_leuning_drivers$params_tile[[1]]    # TODO: define this for PROFOUND
-params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers:
-  soiltype       = c(NA),   # NOTE: ***unused***: Integer indicating the type of soil: Sand = 1, LoamySand = 2, SandyLoam = 3, SiltLoam = 4, FrittedClay = 5, Loam = 6, Clay = 7.
-  FLDCAP         = c(NA),   # NOTE: per gridcell, from the whc of Stocker et al. (2023): set_params_biomee(), see "Soil water capacity per gridcell" below # FLDCAP         - Field capacity (vol/vol). Water remaining in a soil after it has been thoroughly saturated and allowed to drain freely.
-  WILTPT         = c(0.0),  # NOTE: 0: all soil water is plant-available, as the whc of Stocker et al. (2023) (FLDCAP must be larger than WILTPT) # WILTPT         - Wilting point (vol/vol). Water content of a soil at which plants wilt and fail to recover.}
-  # soil decomposition (soil C and N pools, Rh, hence NBP; NA gives NaN): the values of the rsofun example drivers
-  # (data-raw/generate_biomee_drivers.R, rsofun::biomee_p_model_drivers)
-  K1             = c(2.0),  # K1             - Fast soil C decomposition rate (year\eqn{^{-1}}).
-  K2             = c(0.05), # K2             - Slow soil C decomposition rate (year\eqn{^{-1}}).
-  K_nitrogen     = c(8.0),  # K_nitrogen     - Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
-  MLmixRatio     = c(0.8),  # MLmixRatio     - Ratio of C and N returned to litters from microbes.
-  etaN           = c(0.025),# etaN           - N loss rate through runoff (organic and mineral) (year\eqn{^{-1}}).
-  LMAmin         = c(0.014), # TODO: hardcoded Selected as 50% of LMA (in kg C) # LMAmin         - Minimum LMA, leaf mass per unit area, kg C m\eqn{^{-2}}.
-  # TODO: ***why are the following parameters per tile and not per species?:
-  #          LMAmin, fsc_fine, fsc_wood, GR_factor, l_fract, retransN, f_initialBSW, f_N_add, tf_base
-  fsc_fine       = c(1),    # NOTE: ***unused*** (with do_closedN_run = TRUE, fsc_fine has no effect on vegetation) # fsc_fine       - Fraction of fast turnover carbon in fine biomass.
-  fsc_wood       = c(0),    # NOTE: ***unused*** (with do_closedN_run = TRUE, fsc_wood has no effect on vegetation) # fsc_wood       - Fraction of fast turnover carbon in wood biomass.
-  GR_factor      = c(NA),   # NOTE: ***unused***: # GR_factor      - Growth respiration factor.
-  l_fract        = c(0),    # NOTE: neglect retranslocated C (NOTE: or could we calibrate it?)              # l_fract        - Fraction of the carbon retained after leaf drop.
-  retransN       = c(0),    # NOTE: neglect retranslocated N should not matter since N is assumed abundant. # retransN       - Retranslocation coefficient of nitrogen.
-  f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
-  f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
-  tf_base        = c(1.75), # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix), and growth) 1.5 since run 002, 1.75 since run 014 (tweaking log)
-  canopy_storage = c(0.15))  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
-
-## params_species ----
-# PFTs of the D-BEN Phase 1 site simulations with BiomeE (https://github.com/geco-bern/DBEN, commit ec02eb8,
-# analysis/01_DBEN_biomee_{FIN,BIA,BCI}.R), named by the PFT types of BiomeESS (TmE, TmD, TrE, TrD, C3G, C4G)
-# and numbered by their D-BEN PFT (the C4 grass, PFT8 at BCI, is renumbered to 9):
-#   PFT2_TmE  Picea abies, shade-tolerant needleleaf evergreen             (D-BEN FIN)
-#   PFT3_TmD  broadleaf deciduous                                          (D-BEN BIA, mix of shade-tolerant and -intolerant)
-#   PFT5_TrE  tropical broadleaf evergreen                                 (D-BEN BCI, mix of shade-tolerant and -intolerant)
-#   PFT7_TrD  tropical broadleaf deciduous                                 (D-BEN BCI)
-#   PFT8_C3G  C3 grass                                                     (D-BEN BIA)
-#   PFT9_C4G  C4 grass                                                     (D-BEN BCI)
-# D-BEN's pairs of a shade-intolerant and a shade-tolerant PFT are merged: with the P-model, leaf N (LNbase) does
-# not set the photosynthetic capacity as in D-BEN (Vmax), so the shade-intolerant PFT lost its faster growth in
-# full light.
-#   PFT3_TmD: D-BEN PFT3_TmD (Betula pendula) and PFT4_TmD (Carpinus betulus/Tilia cordata). The values of PFT4_TmD
-#     (mortrate_d_c 0.02, rho_wood 350, LNbase 0.7e-3; PFT3_TmD: 0.03, 320, 0.8e-3), the climatic range of PFT3_TmD
-#     (which includes that of PFT4_TmD: Tc -17 to 15.5, GDD5 >= 1200).
-#   PFT5_TrE: D-BEN PFT5_TrE and PFT6_TrE. The values of PFT6_TrE (mortrate_d_c 0.02, LNbase 0.6e-3; PFT5_TrE:
-#     0.04, 0.8e-3), except LAI_light 3.8 of PFT5_TrE (PFT6_TrE: 4.0).
-# All PFTs are initialised in every gridcell (init_cohort) where their bioclimatic limits allow them to establish
-# (tkmin_surv, tkmin_est, tkmax_est, gdd5min_est below), and compete. Scalars apply to all PFTs.
-# Differences to the D-BEN runs (older rsofun):
-#   - tk_crit, tk_crit_on: D-BEN's tc_crit, tc_crit_on (deg C) converted to K. (D-BEN compared the deg C values
-#     with temperatures in K, so its deciduous PFTs never shed their leaves.)
-#   - LAI_light: D-BEN's lAImax. (D-BEN overwrote lAImax every year with LAI_light = 3.5 for all PFTs;
-#     rsofun 722d0c5 ignores lAImax.)
-#   - mortrate_d_c: D-BEN's value per PFT. D-BEN used it only for grasses; its canopy trees died at
-#     par_mort * DBH^1.5 with one value per site (BCI 0.105, BIA 0.15, FIN 0.11). In rsofun 722d0c5 mortrate_d_c
-#     takes the place of par_mort, so the trees here die more slowly than in D-BEN.
-#   - pt = 1 (C4) has no effect with method_photosynth = "pmodel" (rsofun 722d0c5 runs the P-model with c4 = .false.).
-#   - P-model parameters (D-BEN's rsofun hard-coded its own): kphio, beta, kc_jmax as before Paredes et al. (2025),
-#     kphio_par_a, kphio_par_b, rd_to_vcmax of the previous DBEN_global setup (see below)
-#   - kept from the previous DBEN_global setup: A_mort, B_mort, and parameters that are unused (NA).
-params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::biomee_gs_leuning_drivers and ?rsofun::biomee_p_model_drivers:
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  species       = c("PFT2_TmE", "PFT3_TmD", "PFT5_TrE", "PFT7_TrD", "PFT8_C3G", "PFT9_C4G"), # NOTE: ensure this ordering is kept everywhere
-
-  # Plant type:
-  lifeform      = c(1,      1,      1,      1,      0,      0),     # lifeform:  Integer set to 0 for grasses and 1 for trees.
-  phenotype     = c(1,      0,      1,      0,      0,      0),     # phenotype: Integer set to 0 for deciduous and 1 for evergreen.
-  pt            = c(0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4 (NOTE: no effect with pmodel)
-  # Root parameters
-  alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
-  rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
-  # root_r of TmD 1.5E-4 since run 016 (tweaking log): thinner roots give TmD the same root area (water uptake) for
-  # about half the C (SRA = 2 / (root_r * rho_FR)). Angiosperms evolved thinner fine roots with more length per C than
-  # the older lineages incl. conifers (Comas et al. 2012, Int. J. Plant Sci. 173, 584-595; Ma et al. 2018, Nature 555,
-  # 94-97); the factor 2 is tuned (FIA shares of the transect), not measured.
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  root_r        = c(2.9E-4, 1.5E-4, 2.9E-4, 2.9E-4, 2.9E-4, 2.9E-4), # root_r:    Radius of the fine roots, in m.
-  # root_zeta: used with pmodel only by the water limitation (soilm_thetastar, soilm_betao): root fractions of the
-  #   soil layers (0-0.05, 0.05-0.5, 0.5-2 m), which weight their water in the GPP stress and share the water of a
-  #   layer among the cohorts. Vertical root distribution of the biome of each PFT, Jackson et al. (1996, Oecologia
-  #   108, 389-411, cumulative root fraction 1 - beta^(depth in cm)): root_zeta = -1 / ln(beta) cm. Boreal forest
-  #   (beta 0.943, 0.17 m; TmE is Picea abies of D-BEN FIN; temperate conifer forest: 0.976, 0.41 m), temperate deciduous
-  #   forest (0.966), tropical evergreen (0.962) and deciduous forest (0.961), temperate grassland (0.943), tropical
-  #   grassland/savanna (0.972 NOTE: this includes trees). 95% of the roots are above 3 root_zeta
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  root_zeta     = c(0.41,   0.29,   0.26,   0.25,   0.17,   0.35),  # root_zeta: e-folding parameter of root vertical distribution, in m.
-  Kw_root       = NA,                  # NOTE: ***unused in pmodel*** Kw_root:   Fine root water conductivity (mol m\eqn{^{-2}} s\eqn{^{-1}} MPa\eqn{^{-1}}).
-  leaf_size     = NA,                  # NOTE: ***unused*** leaf_size: Characteristic leaf size.
-  # Photosynthesis parameters
-  Vmax          = NA,                  # NOTE: ***unused*** Vmax:          Max RuBisCo rate, in mol m\eqn{^{-2}} s\eqn{^{-1}}. # Table 1: 10.5194/gmd-15-8153-2022
-  Vannual       = NA,                  # NOTE: ***unused*** Vannual       # Vannual:       Annual productivity per unit area at full sun (kg C m\eqn{^{-2}} year\eqn{^{-2}}).
-  wet_leaf_dreg = NA,                  # NOTE: ***unused in pmodel*** wet_leaf_dreg: Wet leaf photosynthesis down-regulation.
-  m_cond        = NA,                  # NOTE: ***unused in pmodel*** m_cond:        Factor of stomatal conductance.
-  alpha_phot    = 0.06,                # NOTE: ***unused in pmodel***     # alpha_phot:    Photosynthesis efficiency.
-  gamma_L       = NA,                  # NOTE: ***unused*** gamma_L:       Leaf respiration coefficient, in year\eqn{^{-1}}.
-  gamma_LN      = 70.5,                # NOTE: ***unused in pmodel*** gamma_LN:      Leaf respiration coefficient per unit N.
-  gamma_SW      = 0.08,                # gamma_SW:      Sapwood respiration rate, in kg C m\eqn{^{-2}} year\eqn{^{-1}}.
-  gamma_FR      = 12.0,                # gamma_FR:      Fine root respiration rate, kg C kg C\eqn{^{-1}} year\eqn{^{-1}}.
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  # tk_crit of TmD 10 deg C since run 017 (tweaking log), the rsofun / BiomeE default (283.16 K): with D-BEN's 15 deg C
-  # (never active in D-BEN, see above), the smoothed temperature (tk_pheno) fell below it in summer cold spells: leaf-off
-  # in Jun-Aug in 53-97% of the years 1991-2020 in the European, Vermont, Bartlett and boreal cells, then leaf-on at the
-  # next warm spell (120 GDD since leaf-off, tk_pheno > 12 deg C), also in autumn; such leaves stay until the next
-  # leaf-off (gdd > gdd_crit + 600 since the last one): TmD kept its leaves in 60-87% of the winters (emulation on the
-  # transect drivers). With 10 deg C: summer leaf-off only in the boreal cells, Bern and Niwot Ridge (3-33%).
-  tk_crit       = c(NA,     10,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
-  tk_crit_on    = c(NA,     12,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
-  # gdd_crit of TmD 200 since run 018 (tweaking log): GDD count from leaf-off, so with 120 two warm weeks after leaf-off
-  # in autumn sufficed for new leaves (with tk_crit 10 deg C still in 0-37% of the years, most in the warmest cells:
-  # Walker Branch, Morgan Monroe, E_USA), which stay until the next leaf-off; with 200 in 0-10% (except Niwot Ridge).
-  # Spring leaf-on 0-6 days later (Morgan Monroe day 95, Hainich 122, Bartlett 143; emulation on the transect drivers).
-  gdd_crit      = c(NA,     200,    NA,     120,    80,     80),    # gdd_crit:      Critical value of GDD5 for turning ON growth season.
-  betaON        = NA,                  # NOTE: ***unused*** betaON  # betaON:        Critical soil moisture for phenology onset.
-  betaOFF       = NA,                  # NOTE: ***unused*** betaOFF # betaOFF:       Critical soil moisture for phenology offset.
-  # Allometry parameters (D-BEN: the same for all PFTs)
-  alphaHT       = 36,                  # alphaHT: Coefficient for allometry (height = alphaHT * DBH_m ** thetaHT), in m m\eqn{^{-thetaHT}}.
-  thetaHT       = 0.5,                 # thetaHT: Coefficient for allometry (height = alphaHT * DBH_m ** thetaHT), in m m\eqn{^{-thetaHT}}.
-  alphaCA       = 150,                 # alphaCA: Coefficient for allometry (projected crown area = pi * (alphaCA * DBH_m) ** thetaCA), in m\eqn{^{2/thetaCA-1}}.
-  thetaCA       = 1.5,                 # thetaCA: Coefficient for allometry (projected crown area = pi * (alphaCA * DBH_m) ** thetaCA), unitless.
-  alphaBM       = NA,                  # NOTE: ***unused*** alphaBM      # alphaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), in kg C m\eqn{^{-thetaBM}}.
-  thetaBM       = 2.5,                 # NOTE: = 2 + thetaHT    # thetaBM: Coefficient for allometry (biomass = alphaBM * DBH ** thetaBM), unitless.
-  # Reproduction parameters
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  seedlingsize  = c(0.05,   0.05,   0.05,   0.05,   0.01,   0.02),  # seedlingsize Initial size of seedlings, in kg C per individual.
-  maturalage    = c(5,      5,      5,      5,      0,      0),     # maturalage  Age at which trees can reproduce (years).
-  v_seed        = c(0.1,    0.1,    0.1,    0.1,    0.1,    0.3),   # v_seed      Fraction of G_SF to G_F.
-  # Mortality parameters
-  mortrate_d_c  = c(0.01,   0.02,   0.02,   0.02,   0.05,   0.20),  # mortrate_d_c: Canopy tree mortality rate of class DBH==1m (year\eqn{^{-1}}). Other classes are scaled with DBH^1.5. Grasses: canopy mortality rate. (see NOTE above)
-  mortrate_d_u  = 0.075,               # mortrate_d_u: Understory tree mortality rate (year\eqn{^{-1}}).
-  A_mort        = 9.0,                 # (using BiomeEP default of 9.0)          # (A+0.5)*mortrate_d_u = mortality of smallest saplings.                       # A coefficient in understory mortality rate correction, year-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
-  B_mort        = -60,                 # (using BiomeEP default of -60.0)        # (B*DBH) produces slope and position of decrease of understory mortality      # B coefficient in understory mortality rate correction, m-1 (deathrate = mortrate_d_u * (1+A*exp(B*DBH))/(1+exp(B*DBH)))
-  # bioclimatic limits (rsofun 90126ba; NA = no limit): LPJ, Sitch et al. (2003), Table 2, of the LPJ PFTs whose
-  # ranges each PFT covers here. Compared with 20-year running means of the gridcell (starting with the mean of the
-  # first 20 simulation years): mean temperature of the coldest month (Tc) and growing degree days above 5 deg C
-  # (GDD5). Below tkmin_surv all cohorts of a PFT die; a PFT is seeded at the start and recruits only within all
-  # four limits.
-  #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
-  #   PFT3_TmD   BoBS + TeBS (the only temperate deciduous):  Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
-  #   PFT5_TrE   TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
-  #   PFT8_C3G   C3:                                          Tc <= 15.5
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  tkmin_surv    = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
-  tkmin_est     = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
-  tkmax_est     = c(22,     15.5,   NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
-  gdd5min_est   = c(600,    350,    NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
-  # Leaf parameters
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  LMA           = c(0.14,   0.025,  0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
-  LAI_light     = c(3.5,    3.2,    3.8,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
-  rho_wood      = c(300,    350,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
-      # NOTE: improvement could use PFT specificatioin: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
-      # NOTE: improvement could use PFT specificatioin:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
-      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal evergreen needleleaf",   1,          1,         0,   0.14,   4.8,              300,      30,       273 + -80, 0,
-      # NOTE: improvement could use PFT specificatioin:   "Temperate/boreal deciduous broadleaf",    1,          0,         0,   0.025,  4.5,              350,      30,       273 +  15, 0,
-      # NOTE: improvement could use PFT specificatioin:   "Tropical evergreen broadleaf",            1,          1,         0,   0.07,   4.8,              360,      30,       273 +  15, 0,
-      # NOTE: improvement could use PFT specificatioin:   "Tropical drought deciduous broadleaf",    1,          0,         0,   0.03,   4.5,              250,      30,       273 +  15, 0.2,
-      # NOTE: improvement could use PFT specificatioin:   "Boreal deciduous needleleaf",             1,          0,         0,   0.03,   4.0,              300,      30,       273 +  15, 0.0,
-      # NOTE: improvement could use PFT specificatioin:   "Cold shrub",                              1,          0,         0,   0.025,  3.0,              360,      20,       273 +  15, 0.1,
-      # NOTE: improvement could use PFT specificatioin:   "Arid shrub",                              1,          0,         0,   0.03,   3.0,              360,      20,       273 +  15, 0.1,
-      # NOTE: improvement could use PFT specificatioin:   "C3 grass",                                0,          0,         0,   0.025,  2.5,              90,       10,       273 +  5,  0.2,
-      # NOTE: improvement could use PFT specificatioin:   "C4 grass",                                0,          0,         1,   0.025)  2.5,              90,       10,       273 +  5,  0.2,
-  LNbase        = c(0.5,    0.7,    0.6,    0.7,    1.0,    0.7) * 1E-3, # LNbase:   Basal leaf N per unit area, in kg N m\eqn{^{-2}}.
-  leafLS        = NA,                  # NOTE: ***unused*** leafLS:
-  CNleafsupport = 80,                  # CNleafsupport: TODO
-  taperfactor   = 0.75,                # taperfactor:
-  lAImax        = NA,                  # NOTE: ***unused***
-  tauNSC        = 3,                   # calibrate. tauNSC
-  fNSNmax       = 5,                   # fNSmax:        Multiplier for NSNmax as sum of potential bl and br.
-  phiCSA        = 0.25E-4,             # phiCSA:        Ratio of sapwood area to leaf area.
-  # C/N ratios for plant pools
-  CNleaf0       = NA,                  # NOTE: ***unused*** CNleaf0:           TODO
-  CNsw0         = 350,                 # CNsw0:             TODO
-  CNwood0       = 350,                 # CNwood0:           TODO
-  CNroot0       = 40,                  # CNroot0:           TODO
-  CNseed0       = 20,                  # CNseed0:           TODO
-  Nfixrate0     = 0,                   # Nfixrate0:         Reference N fixation rate (kg N kg C\eqn{^{-1}} root).
-  NfixCost0     = 0,                   # # NOTE: ***decativated if Nfixrate0 == 0 *** NfixCost0:         Carbon cost of N fixation (kg C kg N\eqn{^{-1}}).
-  internal_gap_frac = 0.1,             # internal_gap_frac: TODO
-  # calibratable params
-  # phiRL of TmE and TmD 1.5 since run 015 (tweaking log): with 3.5, the fine roots of the temperate cells were
-  # 620-660 g dry mass m-2, about twice the observed means of Norway spruce (297), Scots pine (277) and beech (389)
-  # (Finer et al. 2007, Plant Biosystems 141, 394-405). TrE, TrD stay at 3.5:
-  # their fine roots are then about 3.6 Mg C ha-1, below the mean of 47 tropical rainforest plots, 5.57 Mg C ha-1 in
-  # 0-30 cm (lowland 0.85-24.3; Huaraca Huasco et al. 2021, Global Change Biology 27, 3657-3680); 1.5 would give about
-  # 1.5 Mg C ha-1. Grasses: 3.5.
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  phiRL         = c(1.5,    1.5,    3.5,    3.5,    3.5,    3.5),   # phiRL:     Ratio of fine root to leaf area.
-  # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
-  # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
-  # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
-  # i.e. at high temperature and VPD or low CO2, which left the hottest cells bare (Amazon, N_Australia). kphio_par_a,
-  # kphio_par_b stay those of Paredes et al. (2025): on that transect they gave the lowest GPP in the cold cells.
-  # kphio of TrE 0.06 since run 012 (tweaking log): the light use (GPP per PPFD) of the wet tropical forests (Amazon,
-  # Borneo, Paracou) is 0.22-0.26 g C mol-1 observed, but 0.16-0.17 simulated as in all other forests, so their GPP was
-  # 0.62-0.77 of ForC; the P-model has no diffuse light, which raises the light use under clouds. Not for TrD (savannas).
-  #                 TmE     TmD     TrE     TrD     C3G     C4G
-  kphio         = c(0.05,   0.05,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
-  kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
-  kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
-  beta          = 146,                 # Stocker et al., 2020   # beta :     ...
-  rd_to_vcmax   = 0.014,               # Aitken et al., 2015    # rd_to_vcmax:     ...
-  kc_jmax       = 0.41,                # Stocker et al., 2020   # kc_jmax:     ...
-  # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
-  # stress function of the P-model (Stocker et al., 2020) of the plant-available water of the root zone (root_zeta)
-  # in mm, out of the capacity (FLDCAP - WILTPT) * 2000 mm (per gridcell, see below). As the P-model without BiomeE
-  # (Stocker et al., 2020): 0.6 * 240 mm and 0
-  soilm_thetastar = 144,               # soilm_thetastar: plant-available water of the root zone below which GPP is reduced (mm), capped at the capacity
-  soilm_betao     = 0,                 # soilm_betao:     GPP reduction factor at zero plant-available water (-)
-)
-
-## init_cohort ----
-# initcohort    <- rsofun::biomee_gs_leuning_drivers$init_cohort[[1]]    # TODO: define this for PROFOUND
-# one initial cohort of each PFT (scalars apply to all of them)
-params_biomee$init_cohort <- tibble::tibble(                   # From documentation: ?rsofun::biomee_gs_leuning_drivers:
-  # init_n_cohorts = 1, # TODO remove this later
-  init_cohort_species = seq_len(nrow(params_biomee$params_species)), # init_cohort_species - Index of a species described in param_species.
-  init_cohort_nindivs = 0.05,          # init_cohort_nindivs - Initial individual density, in individuals per m\eqn{^{2}}.
-  init_cohort_bl      = 0,             # init_cohort_bl      - Initial biomass of leaf, in kg C per individual.
-  init_cohort_br      = 0,             # init_cohort_br      - Initial biomass of fine root, in kg C per individual.
-  init_cohort_bsw     = 0.05,          # init_cohort_bsw     - Initial biomass of sapwood, in kg C per individual.
-  init_cohort_bHW     = 0,             # init_cohort_bHW     - Initial biomass of heartwood, in kg C per individual.
-  init_cohort_seedC   = 0,             # init_cohort_seedC   - Initial biomass of seed, in kg C per individual.
-  init_cohort_nsc     = 0.05)          # init_cohort_nsc     - Initial non-structural biomass, in kg C per individual.
-
-## init_soil ----
-params_biomee$init_soil <- tibble::tibble(                     # From documentation: ?rsofun::biomee_gs_leuning_drivers:
-  init_fast_soil_C = 0.01,                                     # init_fast_soil_C - Initial fast soil carbon, in kg C m\eqn{^{-2}}.
-  init_slow_soil_C = 0.001,                                    # init_slow_soil_C - Initial slow soil carbon, in kg C m\eqn{^{-2}}.
-  init_Nmineral    = 0.015,                                    # init_Nmineral    - Mineral nitrogen pool, in kg N m\eqn{^{-2}}.
-  N_input          = 8e-04)                                    # N_input          - Annual nitrogen input to soil N pool, in kg N m\eqn{^{-2}} year\eqn{^{-1}}.
-
-## Soil water capacity per gridcell ----
-# The soil of BiomeE is 2 m deep (layers of 0.05, 0.45 and 1.5 m) and holds (FLDCAP - WILTPT) * 2000 mm of
-# plant-available water. With WILTPT = 0: FLDCAP = whc / 2000 mm, at most FLDCAP_max, from the rooting zone water
-# storage capacity whc of Stocker et al. (2023, Nat. Geosci. 16, 250-256), aggregated to 0.5 deg by
-# data-raw/proc_whc_stocker.sh (mean of the 0.05 deg values). Median whc 211 mm (FLDCAP 0.105); 75 of the 67420
-# cells of the drivers have whc > 2000 mm (after filling). Gridcells without whc (2467 cells: deserts, Arctic, coasts,
-# gaps) take the whc of the nearest cell with one.
-params_soil_whc <- list(
-  file       = here::here("data", "whc_stocker_2023", "whc_stocker2023_0.5deg.nc"),
-  var        = "whc",
-  depth_mm   = 2000,      # soil depth of BiomeE (sum of the layer thicknesses), mm
-  FLDCAP_max = 1.0)
-
-## forcing ----
-# VPD of the forcing (set_params_biomee(); recorded with the outputs). rsofun's P-model expects the daytime mean
-# (rsofun ?p_model_drivers: "Daytime average vapour pressure deficit"), for the acclimation of chi and for the
-# transpiration of BiomeE (1.6 GPP VPD / (ca (1 - chi))):
-#   "24h"        column vpd of the drivers: the 24-hour mean of the 6-hourly CRU-JRA values (runs up to 005)
-#   "radiation"  column vpd_day of the drivers: the daytime mean, the 6-hourly values weighted by radiation
-#                (data-raw/proc_crujra_daily.sh; 1.0-1.3x the daytime VPD of FluxDataKit towers, median 1.1)
-#   "tmax"       estimate from temp, tmax and vpd (daytime_vpd(); run 006: 1.4-2.0x the towers, too high)
-params_forcing <- list(
-  vpd = "radiation")   # since run 008 (tweaking log)
-
-# Daytime mean VPD (Pa) from the 24-hour mean temperature temp (deg C), daily maximum tmax (deg C) and 24-hour mean
-# VPD vpd (Pa): the vapour pressure e = esat(temp) - vpd held over the day, the daytime mean temperature that of a
-# sinusoidal diurnal cycle, temp + 2/pi (tmax - temp), esat of the Magnus formula of data-raw/proc_crujra_daily.sh;
-# at least the 24-hour mean.
-daytime_vpd <- function(temp, tmax, vpd){
-  esat  <- \(tc) 611.0 * exp(17.27 * tc / (tc + 237.3))
-  e     <- pmax(esat(temp) - vpd, 0)
-  t_day <- temp + 2 / pi * pmax(tmax - temp, 0)
-  pmax(esat(t_day) - e, vpd)
-}
-
-# whc (mm) of gridcells at (lon, lat), the centres of cells of the 0.5 deg grid of params_soil_whc$file; cells
-# without a value take that of the nearest cell with one (great-circle distance)
-whc_of_cells <- function(lon, lat, file = params_soil_whc$file, var = params_soil_whc$var){
-  if (!file.exists(file)) stop("missing ", file, ": run data-raw/proc_whc_stocker.sh")
-  nc <- ncdf4::nc_open(file); on.exit(ncdf4::nc_close(nc))
-  glon <- as.vector(ncdf4::ncvar_get(nc, "lon")); glat <- as.vector(ncdf4::ncvar_get(nc, "lat"))
-  x    <- ncdf4::ncvar_get(nc, var)                                   # [lon, lat]
-  i <- match(round(lon, 3), round(glon, 3)); j <- match(round(lat, 3), round(glat, 3))
-  if (anyNA(i) || anyNA(j)) stop("gridcells not on the grid of ", file, ": ",
-                                  paste(utils::head(paste(lon, lat)[is.na(i) | is.na(j)], 5), collapse = ", "))
-  whc <- x[cbind(i, j)]
-  if (anyNA(whc)) {
-    ok   <- which(!is.na(x), arr.ind = TRUE)
-    vlon <- glon[ok[, 1]] * pi / 180; vlat <- glat[ok[, 2]] * pi / 180; vx <- x[ok]
-    for (k in which(is.na(whc))) {
-      cosd   <- sin(lat[k] * pi / 180) * sin(vlat) + cos(lat[k] * pi / 180) * cos(vlat) * cos(vlon - lon[k] * pi / 180)
-      whc[k] <- vx[which.max(cosd)]                                  # largest cosine = smallest distance
-    }
-  }
-  whc
-}
-
-# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun), FLDCAP
-# per gridcell (from site_info$lon, $lat), and the VPD of params_forcing
-set_params_biomee <- function(drivers){
-  stopifnot(params_forcing$vpd %in% c("24h", "radiation", "tmax"))
-  if (params_forcing$vpd != "24h") {
-    need <- if (params_forcing$vpd == "radiation") "vpd_day" else "tmax"
-    drivers$forcing <- lapply(drivers$forcing, \(f) {
-      if (!need %in% names(f)) stop("params_forcing$vpd = \"", params_forcing$vpd, "\" needs the column ", need,
-                                    " in the forcing (drivers of step 01, from data-raw/proc_crujra_daily.sh)")
-      dplyr::mutate(f, vpd = if (params_forcing$vpd == "radiation") vpd_day else daytime_vpd(temp, tmax, vpd))
-    })
-  }
-  for (nm in names(params_biomee)) drivers[[nm]] <- rep(list(tibble::as_tibble(params_biomee[[nm]])), nrow(drivers))
-  whc    <- whc_of_cells(purrr::map_dbl(drivers$site_info, "lon"), purrr::map_dbl(drivers$site_info, "lat"))
-  FLDCAP <- pmin(whc / params_soil_whc$depth_mm + params_biomee$params_tile$WILTPT, params_soil_whc$FLDCAP_max)
-  drivers$params_tile <- purrr::map2(drivers$params_tile, FLDCAP, \(p, f) dplyr::mutate(p, FLDCAP = f))
-  dplyr::relocate(drivers, dplyr::any_of(c("sitename", "site_info", names(params_biomee), "forcing")))
-}
-
-# What a run of step 02 used, stored with its D-BEN outputs (attribute "provenance"): these parameters, the
-# whc file of FLDCAP (with its MD5 sum), the forcing settings, the rsofun commit, and the commit of this project
-# ("-dirty": with uncommitted changes; NA: git not available)
-biomee_provenance <- function(){
-  desc <- utils::packageDescription("rsofun")
-  git  <- tryCatch(system2("git", c("-C", here::here(), "describe", "--always", "--dirty", "--abbrev=12"),
-                           stdout = TRUE, stderr = FALSE),
-                   error = \(e) NA_character_, warning = \(w) NA_character_)
-  whc  <- c(file = basename(params_soil_whc$file), params_soil_whc[names(params_soil_whc) != "file"],
-            md5 = unname(tools::md5sum(params_soil_whc$file)))
-  list(params_biomee = params_biomee, soil_whc = whc, forcing = params_forcing, rsofun = desc$RemoteSha %||% desc$Version,
-       git = git[1])
-}
