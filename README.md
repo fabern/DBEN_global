@@ -330,11 +330,14 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    **Turnover of deciduous leaves** (rsofun 5a5e010): leaves of a deciduous cohort that have
    stayed on longer than the leaf life span (`leafLS = c_LLS * LMA`) turn over at `1/leafLS` per year, as those
    of evergreens; before, deciduous leaves that were never shed (always warm and wet) did not turn over.
-   **Species recovery** (rsofun cc69f70a, pinned: aecdd9c): every 5 years (`species_recovery_years`), the PFTs
+   **Species recovery** (rsofun cc69f70a): every 5 years (`species_recovery_years`), the PFTs
    that died out in a cell and can establish there are seeded again as in `init_cohort`, with C and N from the
    slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
    rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
    cells depended on R's memory, e.g. on how the cells were spread over processes.
+   **Interception** (rsofun 0930980, pinned: 0930980): the canopy holds up to `canopy_storage * LAI` mm of the rain
+   of a day (`params_tile$canopy_storage`), which evaporates the same day, at most at the Priestley-Taylor rate of
+   the shortwave radiation absorbed by the canopy; it does not reach the soil and is reported in `Evap`.
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,
