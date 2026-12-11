@@ -414,7 +414,10 @@ obs_cmp <- bind_rows(
     mutate(source = "FIA", variable = "AGB", unit = "kg C m-2", scored = FALSE)) |>
   left_join(select(transect_cells, sitename, label, biome), by = "sitename") |>
   mutate(biome_group = unname(biome_groups[biome]), `sim/obs` = sim / obs,
-         scored = scored & !(source == "ORNL NPP" & variable == "AGB" & grepl("forest", biome))) |>
+         scored = scored & !(source == "ORNL NPP" & variable == "AGB" & grepl("forest", biome)),
+         # not the ET of Laegern (CH-Lae, on a steep ridge): the cell does not represent the tower (daytime VPD of the
+         # cell 1.6x that of the tower, ET 45% of the GPP-equivalent water vs 27% at Hyytiala), from run 009
+         scored = scored & !(source == "FluxDataKit CH-Lae" & variable == "ET")) |>
   arrange(match(sitename, transect_cells$sitename), source, variable) |>
   select(label, biome, biome_group, source, variable, unit, obs, sim, `sim/obs`, n, scored)
 if (nrow(obs_cmp) > 0) {
@@ -548,7 +551,7 @@ if (!is.null(obs$fia)) {
 if (nrow(obs_cmp) > 0) {
   cat("\nScores over all observations: mean |ln(sim/obs)| per cell, source and variable (each capped at ln 10 = 2.30, so a",
       "\nbare cell counts as a factor of 10); ForC: each site for its nearest cell, without soil C; without the tree C of FIA\n",
-      "and the forest AGB of ORNL (stands of other ages than those of D1)\n")
+      "and the forest AGB of ORNL (stands of other ages than those of D1), and the ET of Laegern (cell not representative)\n")
   sc <- mutate(obs_cmp, source = sub(" .*$", "", source))
   score_all <- obs_scores(sc, character())
   cat(sprintf("all: %.3f (n %i)\n", score_all$score, score_all$n))

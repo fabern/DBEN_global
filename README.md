@@ -191,6 +191,21 @@ Mediterranean towers are simulated as evergreen TmE forest (GPP up to 3.2x); Bon
 Lake are bare; TmE has all the tree C in the temperate cells, where FIA has 78–91% deciduous TmD. Steps 1, 2 and 5
 are therefore the main ones.
 
+Status: step 1 done (runs 006-009): the VPD of the forcing is the daytime mean, weighted by radiation from the
+6-hourly CRU-JRA values (`params_forcing$vpd = "radiation"`, `data-raw/proc_crujra_daily.sh`), and the canopy
+intercepts rain (`canopy_storage`, `interception_frac`). Forest tower ET 0.95 of observed (median), GPP unchanged.
+Left for later steps: the winter ET of deciduous forests simulated as evergreen, GPP of the dry towers, the semi-arid
+vegetation.
+
+Status: step 2 done (run 010): the cold cells were bare because of their carbon balance, not because of the leaf
+turn-off. Bonanza Creek is vegetated (TmE, GPP 0.83 against 0.78 of the tower) since the seedlings no longer die
+at the annual starvation test while their NSC is still positive (`starvation_nsc_fraction` 0). Deciduous PFTs no
+longer respire the growth respiration of the last day of the season through their dormancy (rsofun fix). The
+leaf-off of BiomeESS is available (`params_tile$leaf_off_days`) but unused (no cell gained). Score 0.67 -> 0.57,
+boreal 1.32 -> 0.92. Left: the tundra and Yakutia stay bare, a gap of the six D-BEN PFTs (TmD and C3G do not
+outgrow the seedling in short seasons, TmE is excluded there; no tundra shrub, no larch); the Kazakh steppe is now
+TmE forest. Next: step 3.
+
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
@@ -338,6 +353,10 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    **Interception** (rsofun 0930980, pinned: 0930980): the canopy holds up to `canopy_storage * LAI` mm of the rain
    of a day (`params_tile$canopy_storage`), which evaporates the same day, at most at the Priestley-Taylor rate of
    the shortwave radiation absorbed by the canopy; it does not reach the soil and is reported in `Evap`.
+   **Starvation and dormancy** (run 010; rsofun: uncommitted): a cohort dies at the end of a year only when its NSC
+   is negative (`starvation_nsc_fraction` = 0; rsofun default 0.01 of the maximum leaf C, which killed the TmE
+   seedlings of Bonanza Creek), and deciduous cohorts no longer respire, every day of their dormancy, the growth
+   respiration of the last day of the growing season (rsofun bug fix).
 4. **Stage C: run per band** (`analysis/02_run_simulations.R`, [`analysis/02_run_simulations.sh`](analysis/02_run_simulations.sh)):
    SLURM array over the same longitude chunks as step 01 → `rsofun::runread_biomee_f()` per cell (16 cells
    in parallel) → `postprocess_output_for_AI4PEX_DBEN()` → one D-BEN output RDS per band,

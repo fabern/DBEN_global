@@ -70,6 +70,83 @@
 #     Kansas_KFS 1.8x, Puechabon 1.65x, Majadas 1.3x; Rio Mayo steppe plant C 7.5 (ORNL AGB 0.02).
 #   - Bare where vegetation is observed: Bonanza Creek (black spruce; ForC biomass 6.3), Imnavait, Toolik Lake.
 #   - FIA: TmE 100% in all temperate cells; FIA has 78% TmD in Vermont, 91% in West Virginia (47 points off).
+# 006_8294ecc-dirty (2026-12-11, rsofun aecdd9c, 3.5 min on 50 cores): VPD of the forcing the daytime mean
+#   (params_forcing$vpd = "daytime", daytime_vpd()) instead of the 24-hour mean, for chi and transpiration, vs. 005
+#   - Scores: all 0.70 -> 0.66; ForC (first 25 cells) 0.40 -> 0.36; towers ET 0.70 -> 0.47 (median sim/obs
+#     0.64 -> 0.91), GPP 0.54 -> 0.58 (median 1.00).
+#   - Forest tower ET: Bartlett 0.94, Hainich 0.96, Morgan Monroe 1.01, Vielsalm 0.91, SE_China 0.96, N_Australia
+#     0.93; still low at Hyytiala 0.63, Paracou 0.72, Laegern 0.46 (no interception). Forest GPP 0.9-1.1 of observed.
+#   - GPP -2 to -7% in wet forests (lower chi), more in dry cells (water stress): California 1.49 -> 0.73, San_Juan
+#     -28%, Majadas -19%, Kazakh_steppe -48%; Sahel 0.21 -> 0.72.
+#   - Plant C -5 to -15% in wet forests; dry cells: California 6.4 -> 1.7, Spain 13.0 -> 7.6, Vaira Ranch 27 -> 15,
+#     Majadas 12 -> 7. Biomes: temperate 0.35 -> 0.27, savanna 0.48 -> 0.30, mediterranean 0.38 -> 0.30, tropical
+#     0.32 -> 0.37 (biomass lower: Amazon plant C 12.8 -> 10.6), boreal, tundra unchanged (bare cells).
+#   - Cells up to 208 s (005: 33 s): load of the node (Canada_boreal alone 27 s; 24h VPD 25 s).
+#   - But the VPD estimate is too high: 1.4-2.0x the daytime VPD of the towers (FluxDataKit VPD_DAY_F_MDS, 2010),
+#     whereas the 24h mean of the cells is 0.7-1.3x and a radiation-weighted mean of the 6-hourly CRU-JRA VPD
+#     1.0-1.3x (with the best day-to-day correlation): replace by the latter (data-raw/proc_crujra_daily.sh).
+# 007_46c6814-dirty (2026-12-11, rsofun 0930980, 0.7 min on 50 cores): interception of rain by the canopy,
+#   canopy_storage 0.15 mm per LAI (new in rsofun; CINTRL of Brook90); VPD the 24h mean again (006 superseded), vs. 005
+#   - Scores: all 0.70 -> 0.67; ForC (first 25 cells) 0.40 -> 0.39; towers ET 0.70 -> 0.56 (median sim/obs
+#     0.64 -> 0.75), GPP 0.54 -> 0.55.
+#   - Tower ET: Bartlett 0.96, Hainich 0.97, Vielsalm 0.97, Morgan Monroe 0.90, SE_China 0.90; still low at Hyytiala
+#     0.68, Paracou 0.66, Laegern 0.49. Transpiration and GPP of wet forests unchanged.
+#   - Dry cells get less water into the soil: GPP / plant C Kazakh_steppe -18 / -30%, Rio_Mayo -20 / -20%, Majadas
+#     -7 / -24%, San_Juan -10 / -16%, Spain -5 / -17%, California -5 / -49%.
+#   - Semi-arid cells change state: Sahel GPP 0.21 -> 0.95, Santa Rita +23%, Walnut Gulch -30% (with 0.2: +78%).
+#   - Biomes: temperate 0.35 -> 0.30, savanna 0.48 -> 0.45, tropical 0.32 -> 0.30, desert 0.52 -> 0.57; boreal,
+#     tundra, grassland unchanged.
+#   - A first run with 0.2 mm per LAI (rsofun build of the same change, 0930980 uncommitted): all 0.66, towers ET
+#     0.51 (Bartlett, Hainich, Vielsalm 1.03-1.05, Hyytiala 0.73, Paracou 0.70, Laegern 0.52; interception 8-16% of rain).
+# 008_46c6814-dirty (2026-12-11, rsofun 0930980, 0.6 min on 50 cores): VPD of the forcing the daytime mean,
+#   radiation-weighted from the 6-hourly CRU-JRA values (params_forcing$vpd = "radiation", column vpd_day of
+#   data-raw/proc_crujra_daily.sh; 1.24x the 24h mean on average at the transect cells), vs. 007
+#   - Scores: all 0.67 -> 0.67; ForC (first 25 cells) 0.39 -> 0.39 (0.394 -> 0.385); towers ET 0.56 -> 0.51 (median
+#     sim/obs 0.76), GPP 0.55 -> 0.55 (median 0.98).
+#   - Tower ET: Bartlett 1.07, Hainich 1.05, Vielsalm 1.08, Morgan Monroe 1.02, SE_China 1.00, Kansas_KFS 0.99,
+#     N_Australia 0.91; still low at Hyytiala 0.75, Paracou 0.76, Laegern 0.54; Puechabon too high (1.37).
+#   - More water stress in dry cells: GPP / plant C Kazakh_steppe -51 / -56%, California -23 / -32%, San_Juan
+#     -15 / -34%, Vaira Ranch -11 / -20% (GPP 3.2x -> 2.8x of the tower), Majadas (GPP 1.17x -> 1.04x); median of
+#     all cells -2% GPP, -6% plant C.
+#   - Biomes: temperate 0.30 -> 0.28, mediterranean 0.38 -> 0.34, savanna 0.45 -> 0.41, tropical 0.30 -> 0.32;
+#     boreal, tundra, grassland, desert unchanged.
+# 009_46c6814-dirty (2026-12-11, rsofun 0930980 + uncommitted interception_frac, 0.6 min on 50 cores): interception
+#   during rain, interception_frac 0.02 per LAI (new in rsofun; LPJ value of broadleaf trees); Laegern ET no longer
+#   scored (cell not representative: daytime VPD 1.6x the tower's), vs. 008
+#   - Scores: all 0.67 -> 0.67; ForC (first 25 cells) 0.385 -> 0.383; towers ET without Laegern 0.50 -> 0.52 (median
+#     sim/obs 0.84 -> 0.95), GPP 0.55 -> 0.53. Biomes: tropical 0.32 -> 0.31, savanna 0.41 -> 0.40, temperate
+#     0.28 -> 0.29, mediterranean 0.34.
+#   - Growing season closer at all forest towers: Paracou Jan-Jun 202 / 210 -> 259 / 290 mm (obs 313 / 313), Bartlett
+#     Jul-Sep 152 -> 173 (190), Morgan Monroe 229 -> 248 (249), Hyytiala 111 -> 123 (153). But winter ET of the
+#     deciduous towers 2-4x observed (simulated as evergreen TmE): annual Bartlett 1.27, Hainich 1.15, Vielsalm 1.24.
+#   - Sweeps (scratch, not logged): interception_frac 0.01 / 0.03: Paracou 0.83 / 0.97, Bartlett 1.18 / 1.35. Soil
+#     resistance from the topsoil wetness (Sellers 1992) rejected: closed forests ET 1.4-1.6x (forest floor with the
+#     open-air aerodynamic resistance), semi-arid towers unchanged (capped at 20% of the 5 cm top layer per day).
+#     soilm_thetastar 200-400 mm: Puechabon Jul-Sep GPP 1.94 -> 1.83x only; kept 144.
+#   - Puechabon GPP too high already in spring with a full soil (May-Jun 8-9 g C m-2 d-1): vegetation, not drought
+#     stress. Semi-arid towers (ET 0.4, GPP 0.5 of obs in the monsoon): too sparse vegetation, no C4 grass.
+#   - Step 1 (water balance) done; left: Hyytiala ET 0.81 (needleleaf interception higher: PFT-specific), winter ET
+#     of deciduous forests and dry-tower GPP with the composition (step 5).
+# 010_46c6814-dirty (2026-12-11, rsofun cc5e325 + uncommitted growth respiration fix and leaf_off_days, 0.7 min on
+#   50 cores): starvation_nsc_fraction 0.01 -> 0 (a cohort dies at the end of a year only with negative NSC), and the
+#   rsofun fix (deciduous PFTs no longer respire the growth respiration of the last day of the season every day of
+#   their dormancy; alone: all 0.669, temperate cells still TmE 100%), vs. 009
+#   - Scores: all 0.67 -> 0.57; ForC (first 25 cells) 0.383 -> 0.381; towers GPP 0.53 -> 0.47, ET 0.52 -> 0.40; ForC
+#     biomass 0.93 -> 0.66, NPP 0.65 -> 0.52, Rh 0.81 -> 0.71 (mostly Bonanza Creek). Biomes: boreal 1.32 -> 0.92,
+#     desert 0.52 -> 0.54, others the same.
+#   - Bonanza Creek vegetated (TmE): GPP 0.83 (tower 0.78), ET 0.71 of the tower, plant C 5.3 (ForC biomass 6.3), AGB
+#     5.0 (1.6), NPP 0.44 (0.26), Rh 0.43 (0.10). With 0.01 its TmE seedlings (NPP barely above turnover) died at the end
+#     of their 2nd or 3rd year, after every re-seeding; TmE establishes slowly elsewhere too (Hyytiala LAI 0.3 after 100 years).
+#   - Side effects, unscored: Kazakh_steppe TmE forest (GPP 0.18 -> 0.90, plant C 0.4 -> 5.2; same with 0.005: no
+#     threshold separates it from Bonanza Creek), California plant C 1.6 -> 0.1. Semi-arid towers swing (GPP Walnut
+#     Gulch 2.5x, Alice Springs 1.9x, Santa Rita 0.55x of obs), as between sweeps that do not touch them.
+#   - Leaf-off of BiomeESS (rsofun, params_tile$leaf_off_days, default NA: unused): with 60 days the leaves now fall
+#     in the tundra, but no cell gains vegetation; all 0.571 -> 0.574.
+#   - Tundra and Yakutia still bare in all sweeps (tk_crit_on 5 or 8 deg C, kphio_par_a 0: boreal GPP 1.5-1.9x,
+#     rd_to_vcmax / 2, seedling NSC 10x, no water stress): GPP per leaf area is realistic, but TmD and C3G rebuild
+#     leaves and roots every year and lose half of the roots in autumn, so in 70-110-day seasons they never outgrow
+#     the seedling (LAI < 0.02); TmE is excluded there (GDD5 < 600; Yakutia Tc -40). A PFT gap (no tundra shrub, no larch).
+#   - Step 2 (cold zone) done. Left: tundra and Yakutia (PFT gap), the grassland and steppe cells as TmE forest.
 ####
 
 
@@ -91,6 +168,9 @@ params_biomee$params_siml <- list(                             # From documentat
   species_recovery_years = 5,                                  # species_recovery_years -    Every 5 years, the PFTs that died out in the gridcell (and can establish there) are seeded again as in init_cohort, with C and N from the slow soil pool
                                                                #   (rsofun cc69f70a; as do_RecoverSP, FreqY0 = 5 of BiomeESS). Without it, a PFT that died out (drought) never came back,
                                                                #   as seedlings come only from the seeds of the cell: Kazakh_steppe, C_Australia, Gobi became bare (tweaking log, run 004)
+  starvation_nsc_fraction = 0,                                 # starvation_nsc_fraction -   At the end of a year, a cohort dies when its NSC is below this fraction of its maximum leaf C (bl_max) (rsofun default 0.01).
+                                                               #   0 (only negative NSC) since run 010 (tweaking log): with 0.01 the TmE seedlings of Bonanza Creek died at the end of
+                                                               #   their 2nd or 3rd year, with NSC just below the threshold, and the cell stayed bare
   do_daily_diagnostics  = FALSE)                               # code_do_daily_diagnostics - Whether to output daily diagnostics ('output_daily_tile'). Default: True.
                                                                #   FALSE: the D-BEN outputs do not need it (cleaf, lai: leafC_max, Aleaf_max of the
                                                                #   cohorts); step 02 sets it to TRUE with SAVE_RAW=1 (raw output and plots)
@@ -126,7 +206,8 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
   f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
   tf_base        = c(1.5),  # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix)) 1.5 since run 002 (tweaking log)
-  canopy_storage = c(0.15))  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
+  canopy_storage = c(0.15),  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
+  interception_frac = c(0.02))  # interception_frac - Interception during rain: interception_frac * LAI of the rain of a day evaporates in addition to canopy_storage (Gash 1979; LPJ: 0.02 for broadleaf trees, Gerten et al. 2004), within the same limits. NA: none. (rsofun: uncommitted) 0.02 since run 009 (tweaking log).
 
 ## params_species ----
 # PFTs of the D-BEN Phase 1 site simulations with BiomeE (https://github.com/geco-bern/DBEN, commit ec02eb8,
@@ -318,6 +399,28 @@ params_soil_whc <- list(
   depth_mm   = 2000,      # soil depth of BiomeE (sum of the layer thicknesses), mm
   FLDCAP_max = 1.0)
 
+## forcing ----
+# VPD of the forcing (set_params_biomee(); recorded with the outputs). rsofun's P-model expects the daytime mean
+# (rsofun ?p_model_drivers: "Daytime average vapour pressure deficit"), for the acclimation of chi and for the
+# transpiration of BiomeE (1.6 GPP VPD / (ca (1 - chi))):
+#   "24h"        column vpd of the drivers: the 24-hour mean of the 6-hourly CRU-JRA values (runs up to 005)
+#   "radiation"  column vpd_day of the drivers: the daytime mean, the 6-hourly values weighted by radiation
+#                (data-raw/proc_crujra_daily.sh; 1.0-1.3x the daytime VPD of FluxDataKit towers, median 1.1)
+#   "tmax"       estimate from temp, tmax and vpd (daytime_vpd(); run 006: 1.4-2.0x the towers, too high)
+params_forcing <- list(
+  vpd = "radiation")   # since run 008 (tweaking log)
+
+# Daytime mean VPD (Pa) from the 24-hour mean temperature temp (deg C), daily maximum tmax (deg C) and 24-hour mean
+# VPD vpd (Pa): the vapour pressure e = esat(temp) - vpd held over the day, the daytime mean temperature that of a
+# sinusoidal diurnal cycle, temp + 2/pi (tmax - temp), esat of the Magnus formula of data-raw/proc_crujra_daily.sh;
+# at least the 24-hour mean.
+daytime_vpd <- function(temp, tmax, vpd){
+  esat  <- \(tc) 611.0 * exp(17.27 * tc / (tc + 237.3))
+  e     <- pmax(esat(temp) - vpd, 0)
+  t_day <- temp + 2 / pi * pmax(tmax - temp, 0)
+  pmax(esat(t_day) - e, vpd)
+}
+
 # whc (mm) of gridcells at (lon, lat), the centres of cells of the 0.5 deg grid of params_soil_whc$file; cells
 # without a value take that of the nearest cell with one (great-circle distance)
 whc_of_cells <- function(lon, lat, file = params_soil_whc$file, var = params_soil_whc$var){
@@ -340,9 +443,18 @@ whc_of_cells <- function(lon, lat, file = params_soil_whc$file, var = params_soi
   whc
 }
 
-# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun), and
-# FLDCAP per gridcell (from site_info$lon, $lat)
+# Set these parameters in all rows (gridcells) of rsofun BiomeE drivers (columns in the order of rsofun), FLDCAP
+# per gridcell (from site_info$lon, $lat), and the VPD of params_forcing
 set_params_biomee <- function(drivers){
+  stopifnot(params_forcing$vpd %in% c("24h", "radiation", "tmax"))
+  if (params_forcing$vpd != "24h") {
+    need <- if (params_forcing$vpd == "radiation") "vpd_day" else "tmax"
+    drivers$forcing <- lapply(drivers$forcing, \(f) {
+      if (!need %in% names(f)) stop("params_forcing$vpd = \"", params_forcing$vpd, "\" needs the column ", need,
+                                    " in the forcing (drivers of step 01, from data-raw/proc_crujra_daily.sh)")
+      dplyr::mutate(f, vpd = if (params_forcing$vpd == "radiation") vpd_day else daytime_vpd(temp, tmax, vpd))
+    })
+  }
   for (nm in names(params_biomee)) drivers[[nm]] <- rep(list(tibble::as_tibble(params_biomee[[nm]])), nrow(drivers))
   whc    <- whc_of_cells(purrr::map_dbl(drivers$site_info, "lon"), purrr::map_dbl(drivers$site_info, "lat"))
   FLDCAP <- pmin(whc / params_soil_whc$depth_mm + params_biomee$params_tile$WILTPT, params_soil_whc$FLDCAP_max)
@@ -351,8 +463,8 @@ set_params_biomee <- function(drivers){
 }
 
 # What a run of step 02 used, stored with its D-BEN outputs (attribute "provenance"): these parameters, the
-# whc file of FLDCAP (with its MD5 sum), the rsofun commit, and the commit of this project ("-dirty": with
-# uncommitted changes; NA: git not available)
+# whc file of FLDCAP (with its MD5 sum), the forcing settings, the rsofun commit, and the commit of this project
+# ("-dirty": with uncommitted changes; NA: git not available)
 biomee_provenance <- function(){
   desc <- utils::packageDescription("rsofun")
   git  <- tryCatch(system2("git", c("-C", here::here(), "describe", "--always", "--dirty", "--abbrev=12"),
@@ -360,5 +472,6 @@ biomee_provenance <- function(){
                    error = \(e) NA_character_, warning = \(w) NA_character_)
   whc  <- c(file = basename(params_soil_whc$file), params_soil_whc[names(params_soil_whc) != "file"],
             md5 = unname(tools::md5sum(params_soil_whc$file)))
-  list(params_biomee = params_biomee, soil_whc = whc, rsofun = desc$RemoteSha %||% desc$Version, git = git[1])
+  list(params_biomee = params_biomee, soil_whc = whc, forcing = params_forcing, rsofun = desc$RemoteSha %||% desc$Version,
+       git = git[1])
 }
