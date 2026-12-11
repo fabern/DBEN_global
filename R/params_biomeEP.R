@@ -214,6 +214,34 @@
 #     Ridge ForC GPP 1.33 -> 0.95. Leaf-on of TmD too early: GPP rises in week 13-15 (US-MMS, US-Bar; observed 18-20).
 #   - Sweep (scratch, not logged): root_r of TmD 2.0E-4: all 0.507, FIA 55 points (Vermont 13%, West Virginia 49%).
 #   - Next: leaf-on of TmD (phenology), which may also pull TmD back out of the boreal cells.
+# 017_ae08eb7-dirty (2026-12-11, rsofun 644c5cd, 0.6 min on 50 cores): tk_crit of TmD 15 -> 10 deg C (leaf-off), vs. 016
+#   - Scores: all 0.470 -> 0.509; ForC (first 25 cells) 0.371 -> 0.423; FIA 30 -> 55 points; ForC AGB 0.55 -> 0.61, GPP
+#     0.16 -> 0.24, NPP 0.34 -> 0.45, Rh 0.61 -> 0.67, biomass 0.55 -> 0.62; towers GPP 0.42 -> 0.41, ET 0.30 -> 0.29.
+#     Biomes: boreal 0.58 -> 0.73, temperate 0.27 -> 0.30, mediterranean 0.31 -> 0.36, desert 0.55 -> 0.43.
+#   - Why: with 15 deg C, TmD shed its leaves in summer cold spells and put out new ones at the next warm spell, also in
+#     autumn, and kept these until the next summer (see tk_crit): Morgan Monroe (TmD 100%) had leaves in January in 23
+#     of the 30 years 1991-2020, now 8. The TmD of 016 was partly a semi-evergreen.
+#   - TmD share of tree C (FIA): Vermont 55 -> 21% (78%), West Virginia 92 -> 41% (91%), San Juan 15 -> 0% (16%), Niwot
+#     Ridge 100% (4%). Boreal cells now TmE: Hyytiala 51 -> 2%, Canada_boreal 66 -> 2%, FIN 42 -> 0%, Bonanza Creek
+#     94 -> 14%; Puechabon 85 -> 31%; SE_China stays TmD (98%).
+#   - Plant C higher where TmE took over (Canada_boreal 15.1 -> 18.7, ForC 6.1; Bonanza Creek 8.4 -> 11.2; Puechabon
+#     22.8 -> 26.9). US-MMS: winter GPP 0.81 -> 0.78 g C m-2 d-1 (observed -0.04), green-up week 13 -> 12 (18): TmE.
+#   - Sweeps (scratch, not logged): later leaf-on instead (gdd_crit 300 / 500, tk_crit_on 15): TmD 0-2% in Vermont and
+#     West Virginia (FIA 69 points), TmD alone dies at Hainich and Hyytiala; tk_crit 12: all 0.489, FIA 40, but summer
+#     leaf-off still in 13-43% of the years in Europe and the boreal cells.
+# 018_0945f05-dirty (2026-12-11, rsofun 644c5cd, 0.6 min on 50 cores): gdd_crit of TmD 120 -> 200 (leaf-on), vs. 017
+#   - Scores: all 0.509 -> 0.514; ForC (first 25 cells) 0.423 -> 0.421; FIA 55 -> 64 points; ForC AGB 0.61 -> 0.62, GPP
+#     0.24 -> 0.20, NPP 0.45 -> 0.43, Rh 0.67 -> 0.67, biomass 0.62 -> 0.64; towers GPP 0.41 -> 0.43, ET 0.29 -> 0.30.
+#     Biomes: boreal 0.73 -> 0.71, temperate 0.30 -> 0.30, mediterranean 0.36 -> 0.37, desert 0.43 -> 0.54.
+#   - Why: GDD count from leaf-off, so 120 GDD after leaf-off still gave new leaves in warm autumns (see gdd_crit):
+#     Morgan Monroe had leaves in January in 8 -> 2 of the 30 years 1991-2020; spring leaf-on 0-6 days later.
+#   - TmD share (FIA): Vermont 21 -> 0% (78%), West Virginia 41 -> 24% (91%); Walker Branch 83 -> 44%, E_USA 45 -> 55%,
+#     Morgan Monroe 52%, Vielsalm 19 -> 0%, Bonanza Creek 14 -> 0%, Puechabon 31 -> 21%; Niwot Ridge 100%, SE_China 95%.
+#   - US-MMS: winter GPP 0.78 -> 0.58 g C m-2 d-1 (observed -0.04; TmE 48%), green-up week 12 -> 13 (18).
+#   - Sweeps (scratch, not logged): gdd_crit 280 instead of 200: all 0.535, FIA 66 points; also tk_crit_on 7 (rsofun
+#     defaults): 0.537, 64. On top of 018: TmD mortality 0.01 (as TmE): 0.516, 62; TmD kphio 0.06: 0.530, 57 (TmD
+#     25-38% in Europe, Vermont 1%).
+#   - Next: minimum dormancy as in BiomeESS (rsofun), then an advantage of TmD over TmE that is not an artefact.
 ####
 
 
@@ -346,9 +374,19 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   gamma_SW      = 0.08,                # gamma_SW:      Sapwood respiration rate, in kg C m\eqn{^{-2}} year\eqn{^{-1}}.
   gamma_FR      = 12.0,                # gamma_FR:      Fine root respiration rate, kg C kg C\eqn{^{-1}} year\eqn{^{-1}}.
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  tk_crit       = c(NA,     15,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
+  # tk_crit of TmD 10 deg C since run 017 (tweaking log), the rsofun / BiomeE default (283.16 K): with D-BEN's 15 deg C
+  # (never active in D-BEN, see above), the smoothed temperature (tk_pheno) fell below it in summer cold spells: leaf-off
+  # in Jun-Aug in 53-97% of the years 1991-2020 in the European, Vermont, Bartlett and boreal cells, then leaf-on at the
+  # next warm spell (120 GDD since leaf-off, tk_pheno > 12 deg C), also in autumn; such leaves stay until the next
+  # leaf-off (gdd > gdd_crit + 600 since the last one): TmD kept its leaves in 60-87% of the winters (emulation on the
+  # transect drivers). With 10 deg C: summer leaf-off only in the boreal cells, Bern and Niwot Ridge (3-33%).
+  tk_crit       = c(NA,     10,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
   tk_crit_on    = c(NA,     12,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
-  gdd_crit      = c(NA,     120,    NA,     120,    80,     80),    # NOTE ***unused*** if evergreen gdd_crit:      Critical value of GDD5 for turning ON growth season.
+  # gdd_crit of TmD 200 since run 018 (tweaking log): GDD count from leaf-off, so with 120 two warm weeks after leaf-off
+  # in autumn sufficed for new leaves (with tk_crit 10 deg C still in 0-37% of the years, most in the warmest cells:
+  # Walker Branch, Morgan Monroe, E_USA), which stay until the next leaf-off; with 200 in 0-10% (except Niwot Ridge).
+  # Spring leaf-on 0-6 days later (Morgan Monroe day 95, Hainich 122, Bartlett 143; emulation on the transect drivers).
+  gdd_crit      = c(NA,     200,    NA,     120,    80,     80),    # gdd_crit:      Critical value of GDD5 for turning ON growth season.
   betaON        = NA,                  # NOTE: ***unused*** betaON  # betaON:        Critical soil moisture for phenology onset.
   betaOFF       = NA,                  # NOTE: ***unused*** betaOFF # betaOFF:       Critical soil moisture for phenology offset.
   # Allometry parameters (D-BEN: the same for all PFTs)
