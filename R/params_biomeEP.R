@@ -184,6 +184,36 @@
 #   - tf_base 2.0 / 2.25: all 0.590 / 0.590, ForC (first 25 cells) 0.368 / 0.411 (Amazon plant C 11 / 8, dry cells bare).
 #   - Step 4 done. Left: CUE of temperate forests (needs more maintenance respiration in cool climates: structural),
 #     Rh/NPP 0.85-0.9 against 0.6-0.8 observed (soil, step 7), ForC NPP 2.9x at E_USA and Bern (obs 0.26-0.32).
+# 015_ae08eb7-dirty (2026-12-11, rsofun 644c5cd, 3.3 min on 50 cores; 0.8 min in a scratch copy, same results: node
+#   load): phiRL of TmE and TmD 3.5 -> 1.5, vs. 014
+#   - Scores: all 0.556 -> 0.534; ForC (first 25 cells) 0.328 -> 0.419; ForC AGB 0.58 -> 0.73, GPP 0.33 -> 0.20, NPP
+#     0.50 -> 0.43, Rh 0.66 -> 0.71; towers GPP 0.51 -> 0.41, ET 0.39 -> 0.29. Biomes: boreal 0.99 -> 0.79,
+#     temperate 0.22 -> 0.31, mediterranean 0.29 -> 0.39.
+#   - Fine roots of the temperate and boreal cells 620-660 -> about 290 g dry mass m-2 (Finer et al. 2007: spruce 297,
+#     pine 277, beech 389). Plant C x2-2.6 there (Hainich 9.5 -> 21.0, ForC biomass 14.3; Canada_boreal 7.5 -> 18.9,
+#     6.1; Bartlett AGB 3.2x ForC): step 6. Niwot Ridge vegetated (ForC GPP 0.24 -> 1.33, AGB 0.79).
+#   - Composition unchanged (TmE 100% in the temperate cells, FIA 47 points): at equal root costs TmE wins (GPP all
+#     year, no new canopy every spring). LNbase does not act on GPP with the P-model (Vmax only in gs_leuning).
+#   - Sweeps (scratch, not logged): TmD phiRL alone 1.0 / 1.25 / 1.5 / 2.0 (TmE 3.5): FIA 53 / 38 / 19 / 26 points
+#     (1.0: TmD also boreal); TmD alone with TmE excluded: no TmD forest with 3.5, 13.6 kg C m-2 with 1.0 (Hainich).
+#   - BiomeESS phiRL (TmE, TmD 1.2) with its TmD set (mortality 0.75x TmE, LAI 3.5, LMA 0.02, on/off 8/12 deg C):
+#     TmE 99-100%. phiRL 1.5 also for TrE, TrD: tropical plant C +20-70%, tropical 0.22 -> 0.27. Deciduous roots
+#     kept through the dormancy (rsofun scratch build): worth about 1 of phiRL.
+#   - Left: TmD needs an advantage over TmE (next: thinner TmD roots, root_r); plant C of the cool cells (step 6).
+# 016_ae08eb7-dirty (2026-12-11, rsofun 644c5cd, 1.2 min on 50 cores): root_r of TmD 2.9E-4 -> 1.5E-4 m (root C per
+#   root area halved), vs. 015
+#   - Scores: all 0.534 -> 0.470; ForC (first 25 cells) 0.419 -> 0.371; FIA 47 -> 30 points; ForC AGB 0.73 -> 0.55,
+#     NPP 0.43 -> 0.34, Rh 0.71 -> 0.61, biomass 0.63 -> 0.55, GPP 0.20 -> 0.16; towers GPP 0.41 -> 0.42, ET 0.29 ->
+#     0.30. Biomes: boreal 0.79 -> 0.58, temperate 0.31 -> 0.27, mediterranean 0.39 -> 0.31, desert 0.49 -> 0.55.
+#   - TmD share of tree C (FIA): Vermont 0 -> 55% (78%), West Virginia 0 -> 92% (91%), San Juan 0 -> 15% (16%), Niwot
+#     Ridge 0 -> 100% (4%). TmD also Walker Branch, Morgan Monroe 100%, E_USA 92%, Bartlett 55%, Laegern 37%;
+#     Hainich (98% TmE), Vielsalm, Bern stay TmE.
+#   - TmD where conifers or evergreens are observed: Hyytiala 51%, Canada_boreal 66%, Bonanza Creek 94%, FIN 42%,
+#     Puechabon 85%, SE_China 98%.
+#   - Plant C lower where TmD took over (Canada_boreal 18.9 -> 15.1, ForC 6.1; E_USA AGB 27.3 -> 22.6, 18.5); Niwot
+#     Ridge ForC GPP 1.33 -> 0.95. Leaf-on of TmD too early: GPP rises in week 13-15 (US-MMS, US-Bar; observed 18-20).
+#   - Sweep (scratch, not logged): root_r of TmD 2.0E-4: all 0.507, FIA 55 points (Vermont 13%, West Virginia 49%).
+#   - Next: leaf-on of TmD (phenology), which may also pull TmD back out of the boreal cells.
 ####
 
 
@@ -288,7 +318,12 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # Root parameters
   alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
   rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
-  root_r        = 2.9E-4,              # root_r:    Radius of the fine roots, in m.
+  # root_r of TmD 1.5E-4 since run 016 (tweaking log): thinner roots give TmD the same root area (water uptake) for
+  # about half the C (SRA = 2 / (root_r * rho_FR)). Angiosperms evolved thinner fine roots with more length per C than
+  # the older lineages incl. conifers (Comas et al. 2012, Int. J. Plant Sci. 173, 584-595; Ma et al. 2018, Nature 555,
+  # 94-97); the factor 2 is tuned (FIA shares of the transect), not measured.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  root_r        = c(2.9E-4, 1.5E-4, 2.9E-4, 2.9E-4, 2.9E-4, 2.9E-4), # root_r:    Radius of the fine roots, in m.
   # root_zeta: used with pmodel only by the water limitation (soilm_thetastar, soilm_betao): root fractions of the
   #   soil layers (0-0.05, 0.05-0.5, 0.5-2 m), which weight their water in the GPP stress and share the water of a
   #   layer among the cohorts. Vertical root distribution of the biome of each PFT, Jackson et al. (1996, Oecologia
@@ -381,7 +416,14 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   NfixCost0     = 0,                   # # NOTE: ***decativated if Nfixrate0 == 0 *** NfixCost0:         Carbon cost of N fixation (kg C kg N\eqn{^{-1}}).
   internal_gap_frac = 0.1,             # internal_gap_frac: TODO
   # calibratable params
-  phiRL         = 3.5,                 # phiRL:     Ratio of fine root to leaf area.
+  # phiRL of TmE and TmD 1.5 since run 015 (tweaking log): with 3.5, the fine roots of the temperate cells were
+  # 620-660 g dry mass m-2, about twice the observed means of Norway spruce (297), Scots pine (277) and beech (389)
+  # (Finer et al. 2007, Plant Biosystems 141, 394-405). TrE, TrD stay at 3.5:
+  # their fine roots are then about 3.6 Mg C ha-1, below the mean of 47 tropical rainforest plots, 5.57 Mg C ha-1 in
+  # 0-30 cm (lowland 0.85-24.3; Huaraca Huasco et al. 2021, Global Change Biology 27, 3657-3680); 1.5 would give about
+  # 1.5 Mg C ha-1. Grasses: 3.5.
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  phiRL         = c(1.5,    1.5,    3.5,    3.5,    3.5,    3.5),   # phiRL:     Ratio of fine root to leaf area.
   # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
   # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
   # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
