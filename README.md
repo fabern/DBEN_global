@@ -183,7 +183,8 @@ Step-by-step tweaking
 | 5 | Composition (TmE vs TmD, TrE vs TrD) | FIA PFT shares in the transect, deciduous towers (DE-Hai, US-Bar, US-MMS) | `LMA`, leaf life span, mortality, phenology, bioclimatic limits |
 | 6 | Biomass | ForC AGB and biomass | `mortrate_d_c`, `A_mort`, `B_mort`, `mortrate_d_u` |
 | 7 | Soil C | ForC soil C (to different depths, not scored) | `K1`, `K2` |
-| 8 | Global | random sample of ~1000 cells (NaN, run time, cohorts ≤ 300), then global D1, then D2 with FIA | none |
+| 8 | Additional PFTs (gaps of the six D-BEN PFTs) | towers of grasslands and semi-arid sites (US-KFS, US-Var, US-SRM, US-Wkg, AU-ASM) and of the tundra (US-ICh); ForC and ORNL in the tundra cells and Yakutia; FIA PFT shares (Vermont, Niwot Ridge, San Juan); ForC in SE_China, Puechabon | C4 grass activated: C4 photosynthesis of the P-model for `pt` = 1 (rsofun: `c4 = .false.` hard-coded in BiomeEP), then new PFTs where the six leave gaps (runs 010, 020): tundra shrub, boreal deciduous needleleaf (larch), boreal and temperate conifers (one TmE now), subtropical and Mediterranean evergreen broadleaf; D-BEN outputs need a mapping of the new PFTs |
+| 9 | Global | random sample of ~1000 cells (NaN, run time, cohorts ≤ 300), then global D1, then D2 with FIA | none |
 
 Baseline (run 005, score over all observations 0.70): GPP of temperate and boreal forest towers is close to the
 observations (0.86–1.15) with the right seasonal cycle, but their ET is only 0.35–0.73 of it; grassland and
@@ -224,6 +225,23 @@ instead of 1.5 (run 014): CUE (NPP/GPP) of the temperate forests is now 0.48 (Fo
 Amazon 0.38 (0.36). ForC score 0.358 -> 0.328, all 0.554 -> 0.556 (losses at Niwot Ridge and the Santa Rita
 tower). Left: temperate CUE needs more maintenance respiration in cool climates, which is structural (temperature
 response of stem and root respiration); Rh is still 1.5x of ForC (soil, step 7). Next: step 5.
+
+Status: step 5 done (runs 015-020). TmD could not exist with `phiRL` 3.5: its fine roots, 4x the leaf C, are half
+lost at each leaf-off. `phiRL` of TmE and TmD is 1.5 (run 015, which doubled their plant C), and TmD has thinner
+roots (`root_r`, run 016). The TmD of run 016 (FIA 30 points) was partly evergreen: with D-BEN's `tk_crit` of
+15 deg C, a cool spell in October started its leaf-off, and the next warm spell, 1-3 weeks later, its leaf-on before
+all leaves had fallen (LAI down to 0.6-2); these leaves stayed until a cool spell in late April or May, when the
+same happened again (the next leaf-off needs `gdd_crit` + 600 GDD since the last one). Morgan Monroe (100% TmD) had
+an LAI of 3 in January in 23 of the 30 winters 1991-2020, and a winter GPP of 0.81 g C m-2 d-1 (observed -0.04).
+`tk_crit` 10 deg C (run 017), `gdd_crit` 200 (run 018) and a minimum dormancy of 60 days as in BiomeESS
+(`days_dormant_min`, rsofun 4500de7, run 019) removed this. TmD then lost against TmE: alone at the deciduous
+towers, its GPP is only 0.66-0.79 of observed (summer peak too low, timing right), so `kphio` of TmD is 0.06 (run
+020). Score 0.556 -> 0.522, ForC (first 25 cells) 0.328 -> 0.445 (plant C, step 6), FIA 47 -> 59 points. TmD
+40-85% in West Virginia, E_USA, Morgan Monroe and Walker Branch, but Vermont and Bartlett stay TmE. In the
+savannas TrE wins in all tests: drought leaf-off as in BiomeESS (rsofun scratch build) only weakens TrD, because
+keeping leaves in the dry season costs nothing without plant hydraulics. `kphio` of setup S6 of Paredes et al.
+(2025) gives 1.13-1.29x the temperate and boreal GPP (not adopted). Left for step 8: one TmE PFT for the boreal
+and the temperate conifers; TmD stands for evergreen broadleaf (SE_China) and larch (Yakutia). Next: step 6.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
