@@ -206,8 +206,7 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
   f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
   tf_base        = c(1.5),  # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix)) 1.5 since run 002 (tweaking log)
-  canopy_storage = c(0.15),  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
-  interception_frac = c(0.02))  # interception_frac - Interception during rain: interception_frac * LAI of the rain of a day evaporates in addition to canopy_storage (Gash 1979; LPJ: 0.02 for broadleaf trees, Gerten et al. 2004), within the same limits. NA: none. (rsofun: uncommitted) 0.02 since run 009 (tweaking log).
+  canopy_storage = c(0.15))  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
 
 ## params_species ----
 # PFTs of the D-BEN Phase 1 site simulations with BiomeE (https://github.com/geco-bern/DBEN, commit ec02eb8,
