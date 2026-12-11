@@ -138,8 +138,9 @@ args_cli <- commandArgs(trailingOnly = TRUE)   # optional: <lon_min> <lon_max>
 stopifnot(length(args_cli) %in% c(0, 2))
 dir_gcb <-"/storage/capacity/occr_geco/data_2/archive_restricted/GCB2026_inputs"
 settings <- list(
-  dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN"),        # crujra_daily.<year>.nc
-  dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN", "tidy"), # crujra_daily_LON_*.rds
+  # v2: with vpd_day (data-raw/proc_crujra_daily.sh); the first version (crujra3_daily_BiomeEP_for_DBEN) has no vpd_day
+  dir_in_crujra_daily  = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN_v2"),        # crujra_daily.<year>.nc
+  dir_out_tidy_climate = file.path(dir_gcb, "crujra3_daily_BiomeEP_for_DBEN_v2", "tidy"), # crujra_daily_LON_*.rds
   file_in_co2          = file.path(dir_gcb, "CO2field", "global_co2_ann_1700_2025.txt"),
   dir_out_drivers      = here::here("data", "drivers_biomeEP"),     # <sim>/drivers_biomeEP_<sim>_LON_*.rds (gitignored, ~60 GB globally per simulation)
   simulations          = c("D1"),    # DBEN simulations to build drivers for (D2 and D3 are derived from D1 in step 02)
@@ -157,7 +158,7 @@ settings <- list(
 ## Task 0.1: Stage A: tidy daily CRUJRA forcing by longitude band ----
 # Reads data-raw/proc_crujra_daily.sh output (crujra_daily.<year>.nc, 1901-2025, already in rsofun
 # units) and writes one RDS per longitude band:
-#   tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))
+#   tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd, vpd_day)))
 # Existing band files are kept unless settings$overwrite.
 # Retried: map2tidy's worker R sessions (multidplyr/callr) time out after 15 s when many array
 # tasks start at once on the same node. Band files already written are skipped on retry.
@@ -206,7 +207,7 @@ for (attempt in 1:3) {
 # <dir_out_drivers>/D1/drivers_biomeEP_D1_LON_+007.250.rds), one row per land gridcell, with the columns of
 # rsofun::biomee_p_model_drivers that depend on the gridcell:
 #   sitename (grid_LON_+007.250_LAT_+046.750), site_info (lon, lat, elv),
-#   forcing (date, hod, temp, tmax, rain, vpd, ppfd, patm, wind, co2)
+#   forcing (date, hod, temp, tmax, rain, vpd, vpd_day, ppfd, patm, wind, co2)
 # The parameters (params_siml, params_tile, params_species, init_cohort, init_soil) are added in step 02 from
 # R/params_biomeEP.R: rebuild the drivers only after changing the forcing.
 

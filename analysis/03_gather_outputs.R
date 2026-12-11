@@ -53,6 +53,7 @@ template <- readRDS(files[1])
 # the same (checked below); NULL for outputs of older versions of step 02
 provenance <- attr(template, "provenance")
 same_run   <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$soil_whc, provenance$soil_whc) &&
+  identical(p$forcing, provenance$forcing) &&
   identical(p$rsofun, provenance$rsofun)
 commits    <- character(0)   # git commits of this project that the bands ran with
 vars_template <- c(template$POOLS, template$FLUXES)

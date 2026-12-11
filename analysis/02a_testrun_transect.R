@@ -451,6 +451,7 @@ cat(sprintf("P-model: kphio %s, kphio_par_a %s, kphio_par_b %s, beta %s, kc_jmax
             p$kphio[1], p$kphio_par_a[1], p$kphio_par_b[1], p$beta[1], p$kc_jmax[1], p$soilm_thetastar[1], p$soilm_betao[1]))
 pt <- pb$params_tile
 cat(sprintf("Soil: K1 %s, K2 %s, K_nitrogen %s, MLmixRatio %s, etaN %s\n", pt$K1, pt$K2, pt$K_nitrogen, pt$MLmixRatio, pt$etaN))
+cat(sprintf("Forcing: VPD %s (params_forcing; runs before 006: 24h)\n", (provenance$forcing %||% list(vpd = "24h"))$vpd))
 
 cat("\nClimate 1991-2020 (forcing) and soil: MAT, Tc, Tw (coldest, warmest month) deg C, GDD5, MAP mm yr-1, VPD Pa,",
     "\nwhc mm (FLDCAP * 2000 mm)\n")

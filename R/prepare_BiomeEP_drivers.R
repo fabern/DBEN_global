@@ -3,7 +3,7 @@
 #   Stage A  tidy_crujra_daily()          ~ grsofun::grsofun_tidy()
 #            yearly netCDF (data-raw/proc_crujra_daily.sh) -> one RDS per longitude band:
 #            <dir_out_tidy_climate>/crujra_daily_LON_+007.250.rds
-#            tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd)))
+#            tibble(lon, lat, data = list(tibble(datetime, temp, tmax, rain, patm, ppfd, wind, vpd, vpd_day)))
 #   Stage B  build_drivers_biomee_byLON() ~ first half of grsofun::grsofun_run_byLON()
 #            -> per DBEN simulation (D1, D2, D3) one RDS per longitude band with one row per
 #               land gridcell, in the format of rsofun::biomee_p_model_drivers:
@@ -26,7 +26,7 @@ tidy_crujra_daily <- function(settings, ...){
 
   map2tidy::map2tidy(
     nclist     = files,
-    varnam     = c("temp", "tmax", "rain", "patm", "ppfd", "wind", "vpd"),
+    varnam     = c("temp", "tmax", "rain", "patm", "ppfd", "wind", "vpd", "vpd_day"),
     lonnam     = "lon",
     latnam     = "lat",
     timenam    = "time",
@@ -98,7 +98,7 @@ build_drivers_biomee_byLON <- function(LON_string, sim, settings, cells = NULL){
                       year = as.integer(format(date, "%Y"))) |>
         dplyr::arrange(date) |>
         dplyr::left_join(df_co2, by = "year") |>
-        dplyr::transmute(date, hod = 11.5, temp, tmax, rain, vpd, ppfd, patm, wind, co2)),
+        dplyr::transmute(date, hod = 11.5, temp, tmax, rain, vpd, vpd_day, ppfd, patm, wind, co2)),
       site_info = purrr::pmap(list(lon, lat, elv), \(lon, lat, elv) dplyr::tibble(lon, lat, elv))
     ) |>
     dplyr::select(sitename, site_info, forcing) |>

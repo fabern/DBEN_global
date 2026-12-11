@@ -159,6 +159,7 @@ inputs_extra <- c(params_soil_whc$file, inputs_extra)
 provenance   <- biomee_provenance()   # parameters, rsofun and git commits: stored with every output file
 # outputs that ran with the current parameter values, whc file and rsofun (as checked by step 03)
 same_run <- \(p) identical(p$params_biomee, provenance$params_biomee) && identical(p$soil_whc, provenance$soil_whc) &&
+  identical(p$forcing, provenance$forcing) &&
   identical(p$rsofun, provenance$rsofun)
 message(sprintf("%s: %i driver bands between %g and %g deg E, %i cores%s%s, outputs to %s",
                 settings$sim, length(files_drivers), settings$lon_range[1], settings$lon_range[2], settings$ncores,
