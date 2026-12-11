@@ -13,6 +13,34 @@ cd ~/GitHub/geco-bern/DBEN_global; sbatch data-raw/proc_whc_stocker.sh
 # 2. setup R environment
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/00_init_renv.sh
 
+# Test run of the Bern cell only (D1, ~1 min; needs the drivers of step 3.), e.g. before a global run, also with
+# uncommitted changes: step 02 with raw output and plots in data/outputs_biomeEP/D1_<commit>[-dirty]/test/
+# (DBEN-output_*.rds, results_*.rds, plots/, git_diff.patch). Array task 19 is the chunk 0-10 deg E.
+cd ~/GitHub/geco-bern/DBEN_global; SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW=1 sbatch --array=19 analysis/02_run_simulations.sh D1
+cd ~/GitHub/geco-bern/DBEN_global; SITES=grid_LON_+007.750_LAT_+046.750 SAVE_RAW=1 bash analysis/02_run_simulations.sh D1 7.7 7.8   # inside srun --cpus-per-task=10 --qos=job_icpu-stocker --account=invest --pty bash -i
+
+# 3.-7. global run in the background: the analysis steps 01 drivers, 02 simulation, 03 netCDF, 04 maps and, for D2,
+# 05 FIA benchmark, as a chain of SLURM jobs (each step once its input is ready). Commit first: the run is the
+# current commit, and its outputs are named <out>_<commit> (e.g. data/outputs_biomeEP/D1_bee0961/, NetCDF/D1_bee0961/).
+# The jobs run from a git worktree at that commit, ../DBEN_global_run_<commit>/ (main.sh creates it, links the data
+# and restores renv), so this checkout can be edited and committed while the run is queued and running, e.g. to tweak
+# parameters with the transect (3a below). Outputs and logs end up in this checkout.
+cd ~/GitHub/geco-bern/DBEN_global; DRY_RUN=1 bash analysis/main.sh D1                # only print the sbatch commands
+cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1                          # all steps for D1 (05: only D2)
+cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03 04 05" bash analysis/main.sh D1D3 D2 # drivers exist: no 01; D1D3 gives D1 and D3
+# Progress: squeue --me; timing so far: bash analysis/main.sh report analysis/logs/main_<date>.jobs (when all jobs have
+# ended: analysis/logs/timing-main_<date>.txt). Failed array tasks: resubmit them from the worktree
+# (cd ../DBEN_global_run_<commit>; sbatch --array=<i> analysis/02_run_simulations.sh D1), then the remaining steps
+# from here (RUN_COMMIT=<commit> STEPS="03 04" bash analysis/main.sh D1).
+# Log the run by its name (<out>_<commit>) in the tweaking log of R/params_biomeEP.R. Once all its jobs have ended:
+cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh remove-worktree ../DBEN_global_run_<commit>
+```
+
+## TL;DR step by step (instead of analysis/main.sh)
+```sh
+# The jobs below run from this checkout: it must stay at the commit, without uncommitted changes, until they have
+# ended (step 02 checks it). The outputs are named by that commit, <out>_<commit>.
+
 # 3. map2tidy of NetCDF and creation of BiomeEP driver files (per longitude)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/01_prepare_drivers.sh
 
@@ -26,22 +54,22 @@ Rscript data-raw/proc_FIA.R                # FIA plots of Vermont, West Virginia
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02a_testrun_transect.sh [--ref <run>]
 
 # 4. run simulation (D1, D2, ...) and derive the D-BEN outputs (per longitude). Commit first: the outputs of a run
-# are named by the git commit of this project, <sim>_<commit> (e.g. data/outputs_biomeEP/D1_bee0961/; R/run_name.R).
+# are named by the git commit of this project, <out>_<commit> (e.g. data/outputs_biomeEP/D1_bee0961/; R/run_name.R).
 # land-use setups, from the D1 drivers of step 3. (see "Land-use simulations D3 and D2" below)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D1D3   # D3 (and D1 again in single simulation (more efficient))
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/02_run_simulations.sh D2
 
-# 5. merge output files per longitude to a single global NetCDF per output variable, per run <sim>_<commit>
+# 5. merge output files per longitude to a single global NetCDF per output variable, per run <out>_<commit>
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D1_<commit>
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D3_<commit>
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/03_gather_outputs.sh D2_<commit>
 
-# 6. maps of the global NetCDF files at selected years (data/outputs_biomeEP/NetCDF_plots/<sim>_<commit>/)
+# 6. maps of the global NetCDF files at selected years (data/outputs_biomeEP/NetCDF_plots/<out>_<commit>/)
 cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/04_plot_NetCDF.sh D1_<commit> 1901,1950,2000,2025   # optional: variables, e.g. cveg,lai,gpp
 
-# 3.-5. all at once, as a chain of SLURM jobs with a timing report (analysis/logs/timing-main_<date>.txt)
-cd ~/GitHub/geco-bern/DBEN_global; bash analysis/main.sh D1        # STEPS="02 03" bash analysis/main.sh D1 to skip step 3. (map2tidy)
-cd ~/GitHub/geco-bern/DBEN_global; STEPS="02 03" bash analysis/main.sh D1D3 D2   # D1D3: step 5. for D1 and D3
+# 7. D2 only: FIA benchmark (needs the FIA exports of step 4., SAVE_FIA=1 sbatch analysis/02_run_simulations.sh D2,
+# and data-raw/proc_FIA.R); tables in data/outputs_biomeEP/D2_<commit>/fia_benchmark/
+cd ~/GitHub/geco-bern/DBEN_global; sbatch analysis/05_benchmark_fia.sh D2_<commit>
 ```
 
 ## Transect observations
@@ -100,6 +128,9 @@ SITES="$(Rscript analysis/05_benchmark_fia.R --sites)" &&
 
 # After the selected D2 jobs finish.
 Rscript analysis/05_benchmark_fia.R
+
+# For a global D2 run, analysis/main.sh runs it as step 05 (SAVE_FIA=1 in step 02), with the tables in
+# data/outputs_biomeEP/D2_<commit>/fia_benchmark/; alone: sbatch analysis/05_benchmark_fia.sh D2_<commit>
 ```
 
 The benchmark writes `pft_carbon_shares.csv`, `mixed_forest_area.csv`, and
@@ -127,6 +158,36 @@ different spatial scales.
 [FIA DataMart](https://research.fs.usda.gov/products/dataandtools/fia-datamart) ·
 [rFIA estimation](https://doserlab.com/files/rfia/reference/custompse) ·
 [Census boundaries](https://catalog.data.gov/dataset/2023-cartographic-boundary-file-shp-state-and-equivalent-entities-for-united-states-1-5000).
+
+## Parameter tweaking plan
+
+The PFT parameters (`R/params_biomeEP.R`) are tweaked by hand against the observations of the transect
+(`analysis/02a_testrun_transect.R`, see "Transect observations"), one change per transect run, each run logged in
+the tweaking log at the top of `R/params_biomeEP.R`. The transect runs D1 (no land use, old stands): it matches the
+mature stands of ForC and, for fluxes, the towers. FIA samples forest of all ages and uses: its tree C and
+mixed-forest area are checked against D2 at milestones (`SAVE_FIA=1` with `SITES`, then `analysis/05_benchmark_fia.R`).
+The steps go from the processes that drive the others (water, phenology, GPP) to those that depend on them
+(allocation, composition, biomass, soil), so that a later step does not compensate an error of an earlier one.
+Fire and the dynamics of grasses against trees are out of scope.
+Step-by-step tweaking
+
+| Step | Process | Constrained by | Parameters, model changes |
+|---|---|---|---|
+| 0 | Baseline (run 005) | all sources | none |
+| 1 | Water balance (structural) | tower ET, weekly; tower GPP in dry periods | transpiration (daily mean VPD, no interception), then `soilm_thetastar`, `soilm_betao` |
+| 2 | Cold-zone phenology (structural) | ForC and ORNL in boreal and tundra cells, towers US-BZS, US-ICh | leaf turn-off (`gdd_crit` + 600, never reached in the tundra), Yakutia separately (drought or cold) |
+| 3 | GPP level | tower GPP (level and seasonal cycle), ForC GPP | `kphio`, `kphio_par_a`, `kphio_par_b`, `LAI_light` |
+| 4 | Carbon use efficiency | ForC NPP/GPP and Rh, ORNL above- and belowground NPP | `tf_base`, `gamma_SW`, `gamma_FR`, `phiRL` |
+| 5 | Composition (TmE vs TmD, TrE vs TrD) | FIA PFT shares in the transect, deciduous towers (DE-Hai, US-Bar, US-MMS) | `LMA`, leaf life span, mortality, phenology, bioclimatic limits |
+| 6 | Biomass | ForC AGB and biomass | `mortrate_d_c`, `A_mort`, `B_mort`, `mortrate_d_u` |
+| 7 | Soil C | ForC soil C (to different depths, not scored) | `K1`, `K2` |
+| 8 | Global | random sample of ~1000 cells (NaN, run time, cohorts ≤ 300), then global D1, then D2 with FIA | none |
+
+Baseline (run 005, score over all observations 0.70): GPP of temperate and boreal forest towers is close to the
+observations (0.86–1.15) with the right seasonal cycle, but their ET is only 0.35–0.73 of it; grassland and
+Mediterranean towers are simulated as evergreen TmE forest (GPP up to 3.2x); Bonanza Creek, Imnavait and Toolik
+Lake are bare; TmE has all the tree C in the temperate cells, where FIA has 78–91% deciduous TmD. Steps 1, 2 and 5
+are therefore the main ones.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
@@ -168,7 +229,7 @@ Potentially:
      grows, temporarily in each worker: peak memory during the run with 50 / 150 / 300 cohorts D1 21 / 24 / 44 MB,
      D1D3 24 / 30 / 76 MB, D2 38 / 125 / 242 MB (before, with the daily output: D2 284 MB). The stored outputs
      keep only the existing cohorts (D2 10.6 MB per cell)
-- [ ] check why all trees die at 18.75 deg N (hot desert: 28.6 °C mean, 87 mm of rain a year), even though we do not have a soil water limitation. This appears linked to the hight kc_jmax of 0.58 instead of previous default of 0.41.
+- [x] check why all trees die at 18.75 deg N (hot desert: 28.6 °C mean, 87 mm of rain a year), even though we do not have a soil water limitation. This appears linked to the hight kc_jmax of 0.58 instead of previous default of 0.41.
 
 ## Derive daily BiomeEP forcing from GCB2026 CRUJRA
 
@@ -383,7 +444,6 @@ drivers_biomeEP$params_species # [1] "lifeform"          "phenotype"         "pt
 drivers_biomeEP$init_cohort # init_cohort_species,init_cohort_nindivs,init_cohort_bl,init_cohort_br,init_cohort_bsw,init_cohort_bHW,init_cohort_seedC,init_cohort_nsc
 drivers_biomeEP$init_soil   # init_fast_soil_C,init_slow_soil_C,init_Nmineral,N_input
 ```
-## Plan: postprocess BiomeEP output
 
 ## Merge postprocessed BiomeEP output to NetCDF
 [`analysis/03_gather_outputs.R`](analysis/03_gather_outputs.R) (`sbatch analysis/03_gather_outputs.sh D1_<commit>`)

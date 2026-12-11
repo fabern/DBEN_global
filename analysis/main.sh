@@ -6,26 +6,40 @@
 #                                       as task i of step 01 has succeeded (aftercorr)
 #   03  analysis/03_gather_outputs.sh   per D-BEN simulation of the run (D1D3: D1 and D3), once all tasks of
 #                                       its step 02 have succeeded
+#   04  analysis/04_plot_NetCDF.sh      per D-BEN simulation, maps of its netCDF files, once its step 03 has succeeded
+#   05  analysis/05_benchmark_fia.sh    only D2 and D2_<year>: FIA benchmark (step 02 then writes the FIA exports,
+#                                       SAVE_FIA=1), once all tasks of its step 02 have succeeded; skipped without
+#                                       the FIA data (data-raw/proc_FIA.R)
 #   timing                              once all jobs have ended (also when some failed), writes
 #                                       analysis/logs/timing-main_<date>.txt
-# The outputs of a run are named by the git commit of this project at submission (R/run_name.R), e.g.
-# data/outputs_biomeEP/D1_bee0961/ and data/outputs_biomeEP/NetCDF/D1_bee0961/: step 02 needs a clean working
-# tree (commit first), and the project must stay at that commit until the run has ended (step 02 checks it).
+# The outputs of a run are named by the git commit of this project (R/run_name.R), e.g.
+# data/outputs_biomeEP/D1_bee0961/ and data/outputs_biomeEP/NetCDF/D1_bee0961/.
+# Worktree: by default the jobs run from a git worktree at that commit, ../DBEN_global_run_<commit>/, so that the
+# project (this checkout) can be edited and committed while the run is queued and running (step 02 reads the
+# code and parameters when each task starts). main.sh creates the worktree (or reuses it), links the data that is
+# not in git (data/drivers_biomeEP, data/outputs_biomeEP, data/whc_stocker_2023, data/luh2_DBEN, data/validation,
+# analysis/logs) to those of this checkout, so that all outputs and logs end up here, restores the renv library
+# (from the renv cache), and submits from there. Only committed changes are part of the run: commit first.
+# Remove the worktree once all its jobs have ended: bash analysis/main.sh remove-worktree ../DBEN_global_run_<commit>
 # A job whose dependency failed is cancelled (--kill-on-invalid-dep), so nothing stays pending forever;
-# resubmit the failed array tasks (e.g. sbatch --array=7 analysis/02_run_simulations.sh D1) and then the
-# remaining steps (STEPS="03" bash analysis/main.sh D1), at the same commit.
-# main.sh only submits (takes seconds): run it with bash on the login node, not with sbatch.
+# resubmit the failed array tasks from the worktree (cd ../DBEN_global_run_<commit>; sbatch --array=7
+# analysis/02_run_simulations.sh D1) and then the remaining steps (STEPS="03 04" bash analysis/main.sh D1 from
+# this checkout, with RUN_COMMIT=<commit> if it has moved on).
+# main.sh only submits (takes seconds, plus the renv restore of a new worktree): run it with bash on the login
+# node, not with sbatch.
 #
 # Usage:  ssh ubelix; cd ~/GitHub/geco-bern/DBEN_global
-#         bash analysis/main.sh D1                     # steps 01, 02 and 03 for D1
-#         bash analysis/main.sh D1D3 D2                # step 01 once, steps 02 and 03 per simulation
+#         bash analysis/main.sh D1                     # steps 01 to 04 for D1 (05: only for D2)
+#         bash analysis/main.sh D1D3 D2                # step 01 once, steps 02 to 05 per simulation
 # Simulations (see analysis/02_run_simulations.R): D1, D1D3 (D1 and D3 in one run), D2, D2_<year> (e.g. D2_1901).
-#         STEPS="02 03" bash analysis/main.sh D1       # drivers exist already: skip step 01
-#         DRY_RUN=1 bash analysis/main.sh D1           # only print the sbatch commands
+#         STEPS="02 03 04" bash analysis/main.sh D1    # drivers exist already: skip step 01
+#         DRY_RUN=1 bash analysis/main.sh D1           # only print the sbatch commands (no worktree)
 #         bash analysis/main.sh report analysis/logs/main_<date>.jobs   # timing so far, at any time
-# Environment: STEPS (default "01 02 03"), N_CHUNKS (default 36, same for steps 01 and 02),
-#              DRY_RUN=1, RUN_COMMIT (only step 03: gather the run of this commit instead of the current one),
-#              and for step 02 OVERWRITE=1, SAVE_RAW=1 (see analysis/02_run_simulations.R).
+#         bash analysis/main.sh remove-worktree ../DBEN_global_run_<commit>   # once all its jobs have ended
+# Environment: STEPS (default "01 02 03 04 05"), N_CHUNKS (default 36, same for steps 01 and 02),
+#              RUN_COMMIT (the commit to run, default the current one, HEAD), WORKTREE=0 (submit from this
+#              checkout instead, which must then stay at the commit and clean until the run has ended),
+#              DRY_RUN=1, and for step 02 OVERWRITE=1, SAVE_RAW=1 (see analysis/02_run_simulations.R).
 
 set -euo pipefail
 shopt -s inherit_errexit   # also stop on errors inside $(...), e.g. a failed sbatch in submit()
@@ -78,6 +92,22 @@ if [[ ${1:-} == report ]]; then
   exit 0
 fi
 
+# Remove a run worktree once all its jobs have ended: first the links to the data of this checkout and the
+# renv library (links into the renv cache), so that nothing outside the worktree is removed
+if [[ ${1:-} == remove-worktree ]]; then
+  wt=$(realpath "${2:?give the worktree, e.g. ../DBEN_global_run_<commit>}")
+  [[ $(basename "$wt") == *_run_* && -f $wt/.git ]] || { echo "not a run worktree of main.sh: ${wt}" >&2; exit 1; }
+  # jobs whose working directory is the worktree (also the timing job)
+  if squeue --me -h -o "%Z" | xargs -r -n1 realpath -m | grep -qx "$wt"; then
+    echo "jobs of ${wt} are still queued or running (squeue --me): not removed" >&2; exit 1
+  fi
+  find "$wt/data" "$wt/analysis" -maxdepth 1 -type l -delete
+  [[ -d $wt/renv/library ]] && find "$wt/renv/library" -type l -delete
+  git worktree remove --force "$wt"
+  echo "removed ${wt}"
+  exit 0
+fi
+
 # Submit the chain ----
 (( $# >= 1 )) || { echo "give the simulations as arguments, e.g.: bash analysis/main.sh D1" >&2; exit 1; }
 sims=("$@")
@@ -87,14 +117,53 @@ for sim in "${sims[@]}"; do
 done
 # D-BEN simulations whose outputs a run writes (and step 03 gathers)
 outputs_of() { if [[ $1 == D1D3 ]]; then echo D1 D3; else echo "$1"; fi; }
-STEPS=${STEPS:-01 02 03}
+STEPS=${STEPS:-01 02 03 04 05}
 N_CHUNKS=${N_CHUNKS:-36}
 DRY_RUN=${DRY_RUN:-0}
+WORKTREE=${WORKTREE:-1}
 has_step() { [[ " $STEPS " == *" $1 "* ]]; }
+git_commit() { git describe --always --dirty --abbrev=7 --exclude '*'; }
+
+# Run from a worktree at the commit (see above): set it up and run this script there (WORKTREE=0)
+if [[ $WORKTREE == 1 ]]; then
+  commit=${RUN_COMMIT:-$(git describe --always --abbrev=7 --exclude '*')}   # HEAD, without uncommitted changes
+  [[ $(git_commit) == *-dirty ]] && echo "NOTE: uncommitted changes of this checkout are not part of the run" >&2
+  git diff --quiet HEAD -- analysis/main.sh ||
+    echo "NOTE: analysis/main.sh has uncommitted changes: the worktree runs its version of commit ${commit}" >&2
+  main_dir=$PWD
+  wt=$(dirname "$main_dir")/$(basename "$main_dir")_run_${commit}
+  if [[ $DRY_RUN == 1 ]]; then
+    echo "worktree (not created with DRY_RUN=1): ${wt}" >&2
+    RUN_COMMIT=$commit
+  else
+    if [[ -d $wt ]]; then
+      [[ $(git -C "$wt" describe --always --dirty --abbrev=7 --exclude '*') == "$commit" ]] ||
+        { echo "${wt} exists but is not clean at commit ${commit}" >&2; exit 1; }
+      echo "using the worktree ${wt}" >&2
+    else
+      git worktree add --detach "$wt" "$commit" >&2
+    fi
+    mkdir -p "$wt/data"
+    for d in data/drivers_biomeEP data/outputs_biomeEP data/whc_stocker_2023 data/luh2_DBEN data/validation analysis/logs; do
+      [[ -e $main_dir/$d && ! -e $wt/$d ]] && ln -s "$main_dir/$d" "$wt/$d"
+    done
+    echo "restoring the renv library of the worktree (from the renv cache)" >&2
+    (cd "$wt" && source analysis/load_modules_ubelix.sh > /dev/null 2>&1 && Rscript -e 'renv::restore(prompt = FALSE)') >&2
+    # renv installs nothing if one package fails (e.g. a GitHub download without GITHUB_PAT): check the library
+    (cd "$wt" && source analysis/load_modules_ubelix.sh > /dev/null 2>&1 &&
+       Rscript -e 'p <- c("rsofun", "tidyverse", "here", "RNetCDF", "ggplot2", "patchwork", "rFIA", "sf")
+                   ok <- vapply(p, requireNamespace, logical(1), quietly = TRUE)
+                   if (!all(ok)) stop("not in the renv library: ", paste(p[!ok], collapse = " "))' > /dev/null 2>&1) ||
+      { echo "the renv library of ${wt} is incomplete (renv::restore failed?): run main.sh again" >&2; exit 1; }
+    cd "$wt"
+    WORKTREE=0 RUN_COMMIT=$commit exec bash analysis/main.sh "$@"
+  fi
+fi
+
 # commit of the run (folders <out>_<commit>), fixed at submission
-commit=${RUN_COMMIT:-$(git describe --always --dirty --abbrev=7 --exclude '*')}
-if has_step 02; then
-  [[ $commit == "$(git describe --always --dirty --abbrev=7 --exclude '*')" ]] ||
+commit=${RUN_COMMIT:-$(git_commit)}
+if has_step 02 && [[ $WORKTREE == 0 ]]; then   # in a worktree made above: always at the commit and clean
+  [[ $commit == "$(git_commit)" ]] ||
     { echo "RUN_COMMIT=${commit} is not the current commit: step 02 runs the current one" >&2; exit 1; }
   [[ $commit != *-dirty || $DRY_RUN == 1 ]] ||
     { echo "uncommitted changes (git status): commit them first, the outputs of a run are named by its commit" >&2; exit 1; }
@@ -132,19 +201,38 @@ if has_step 01; then
     analysis/01_prepare_drivers.sh)
 fi
 
+# step 05 (FIA benchmark): only for D2, and only with the FIA data
+is_d2() { [[ $1 =~ ^D2(_[0-9]{4})?$ ]]; }
+fia_data=0; [[ -f data/validation/FIA/FIADB_REFERENCE.zip ]] && fia_data=1
+if has_step 05 && (( fia_data == 0 )); then
+  echo "NOTE: no FIA data in data/validation/FIA (data-raw/proc_FIA.R): step 05 skipped" >&2
+fi
+
 for sim in "${sims[@]}"; do
+  fia=0; has_step 05 && is_d2 "$sim" && (( fia_data == 1 )) && fia=1
   id02=""
   if has_step 02; then
     dep=(); [[ -n $id01 ]] && dep=(--dependency=aftercorr:"${id01}")
     id02=$(submit "02_run_simulations_${sim}" "${dep[@]}" --array=1-"${N_CHUNKS}"%10 \
-      --export=ALL,N_CHUNKS="${N_CHUNKS}",RUN_COMMIT="${commit}" analysis/02_run_simulations.sh "$sim")
+      --export=ALL,N_CHUNKS="${N_CHUNKS}",RUN_COMMIT="${commit}",SAVE_FIA="${fia}" analysis/02_run_simulations.sh "$sim")
   fi
-  if has_step 03; then
+  for out in $(outputs_of "$sim"); do
+    id03=""
+    if has_step 03; then
+      prev=${id02:-$id01}
+      dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
+      id03=$(submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "${out}_${commit}")
+    fi
+    if has_step 04; then
+      prev=${id03:-${id02:-$id01}}
+      dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
+      submit "04_plot_NetCDF_${out}" "${dep[@]}" analysis/04_plot_NetCDF.sh "${out}_${commit}" > /dev/null
+    fi
+  done
+  if (( fia == 1 )); then
     prev=${id02:-$id01}
     dep=(); [[ -n $prev ]] && dep=(--dependency=afterok:"${prev}")
-    for out in $(outputs_of "$sim"); do
-      submit "03_gather_outputs_${out}" "${dep[@]}" analysis/03_gather_outputs.sh "${out}_${commit}" > /dev/null
-    done
+    submit "05_benchmark_fia_${sim}" "${dep[@]}" analysis/05_benchmark_fia.sh "${sim}_${commit}" > /dev/null
   fi
 done
 
@@ -165,7 +253,9 @@ fi
 sbatch --parsable "${timing[@]}" > /dev/null
 
 echo
-echo "Run: commit ${commit}, outputs in data/outputs_biomeEP/<simulation>_${commit}/"
+echo "Run: commit ${commit}, outputs in data/outputs_biomeEP/<simulation>_${commit}/ (submitted from ${PWD})"
+[[ $(basename "$PWD") == *_run_${commit} ]] &&
+  echo "Remove the worktree once all jobs have ended: bash analysis/main.sh remove-worktree ${PWD}"
 echo "Jobs: ${jobs_file}"
 echo "Timing report when all jobs have ended: ${timing_file}"
 echo "Progress: squeue --me    Timing so far: bash analysis/main.sh report ${jobs_file}"
