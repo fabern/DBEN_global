@@ -243,8 +243,12 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # kphio of TrE 0.06 since run 012 (tweaking log): the light use (GPP per PPFD) of the wet tropical forests (Amazon,
   # Borneo, Paracou) is 0.22-0.26 g C mol-1 observed, but 0.16-0.17 simulated as in all other forests, so their GPP was
   # 0.62-0.77 of ForC; the P-model has no diffuse light, which raises the light use under clouds. Not for TrD (savannas).
+  # kphio of TmD 0.06 since run 020 (tweaking log): alone at the deciduous towers (US-MMS, DE-Hai, US-Bar), TmD had
+  # leaf-on and -off within 2 weeks of observed, but a summer GPP peak of 7.9-8.2 g C m-2 d-1 (observed 10.0-12.7), so
+  # 66-79% of the annual GPP (with 0.06: 9.5-9.8, 80-95%), and lost against TmE everywhere (TmD GPP per crown area
+  # 62-79% of TmE in the same cell, run 019).
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  kphio         = c(0.05,   0.05,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  kphio         = c(0.05,   0.06,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
   kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
   kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
   beta          = 146,                 # Stocker et al., 2020   # beta :     ...
@@ -623,4 +627,26 @@ biomee_provenance <- function(){
 #     59 / 64 points (0.06: TmD West Virginia 40%, E_USA 64%, Morgan Monroe 47%, Hainich 16%, but also Spain 34%,
 #     Puechabon 49%; SE_China GPP 1.17 -> 1.40x of ForC, Yakutia AGB 1.05 -> 1.66x; Vermont, Bartlett stay TmE; TmD
 #     alone at the towers 0.80-0.95 of the annual GPP); LAI_light of TmD 4.5: all 0.548, FIA 69 (no TmD gain).
+# 020_61d7738-dirty (2026-12-11, rsofun 4500de7, 0.5 min on 50 cores): kphio of TmD 0.05 -> 0.06, vs. 019
+#   - Scores: all 0.508 -> 0.522; ForC (first 25 cells) 0.418 -> 0.445; FIA 69 -> 59 points; ForC AGB 0.61 -> 0.64, GPP
+#     0.20 -> 0.20, NPP 0.43 -> 0.44, Rh 0.66 -> 0.70, biomass 0.63 -> 0.66; towers GPP 0.42 -> 0.42, ET 0.30 -> 0.30.
+#     Biomes: boreal 0.70 -> 0.71, temperate 0.30 -> 0.33, mediterranean 0.35 -> 0.36, desert 0.52 -> 0.52.
+#   - Why: the summer light use of TmD (see kphio): alone at the deciduous towers 66-79% -> 80-95% of the annual GPP.
+#   - TmD share (FIA): West Virginia 3 -> 40% (91%), Vermont 1% (78%), San Juan 0 -> 2% (16%), Niwot Ridge 99% (4%);
+#     E_USA 24 -> 64%, Walker Branch 50 -> 85%, Morgan Monroe 23 -> 47%, Hainich 2 -> 16%, Vielsalm 2 -> 23%, Laegern
+#     0 -> 12%; Bartlett stays TmE (98-100%).
+#   - Worse where TmD stands for vegetation the six PFTs lack: SE_China (TmD 96-100%, evergreen broadleaf) GPP 1.17 ->
+#     1.40x of ForC, CN-Din 1.01 -> 1.20x; Yakutia (larch) AGB 1.05 -> 1.66x; TmD up where evergreens are observed:
+#     Spain 3 -> 34%, Puechabon 30 -> 49%, Kazakh steppe 0 -> 23%. Niwot Ridge GPP 0.70 -> 0.83x of ForC.
+#   - Deciduous towers: winter GPP US-MMS 0.85 -> 0.75 g C m-2 d-1 (observed -0.04), DE-Hai 0.56 -> 0.48 (0.04).
+#   - Savannas (scratch, not logged): rsofun phenology is temperature-only, so TrD is evergreen in the tropics (LAI
+#     3.3-3.6 all year). GPP stays 6-8 g C m-2 d-1 into the dry season (N_Australia; AU-How 8.4 in Jan -> 3.7 in
+#     Aug-Sep). Drought leaf-off as in BiomeESS and rsofun 58d5941 (betaOFF / betaON 0.1 / 0.2 to 0.3 / 0.5 of the
+#     relative root-zone water; rsofun scratch build) sheds TrD leaves in the dry season, but TrD then has 0-9%
+#     everywhere; also with 60 days minimum dormancy and growing season (58d5941) and phiRL 1.5 (roots lost at each
+#     leaf-off): TrE 75-100% in Miombo, Cerrado, N_Australia, TrD 63-83% only in the Sahel. As an evergreen, TrD wins
+#     with phiRL 1.5 (Miombo 77%, Cerrado 70%, plant C +13-20%) or kphio 0.06 (N_Australia 44%, Sahel 57%).
+#   - Next: step 6 (plant C). Savanna composition needs fire and grass dynamics (out of scope), or a dry-season cost
+#     of evergreen leaves (no plant hydraulics in BiomeEP); Vermont, Bartlett TmE in all TmD tests (one TmE PFT for
+#     the boreal and the temperate conifers).
 ####
