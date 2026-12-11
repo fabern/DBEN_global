@@ -147,6 +147,26 @@
 #     leaves and roots every year and lose half of the roots in autumn, so in 70-110-day seasons they never outgrow
 #     the seedling (LAI < 0.02); TmE is excluded there (GDD5 < 600; Yakutia Tc -40). A PFT gap (no tundra shrub, no larch).
 #   - Step 2 (cold zone) done. Left: tundra and Yakutia (PFT gap), the grassland and steppe cells as TmE forest.
+# 011_53d6aff (2026-12-11, rsofun 644c5cd, 0.7 min on 50 cores): interception_frac removed (canopy_storage 0.15) and
+#   rsofun 644c5cd (dormancy respiration fix), vs. 010
+#   - Scores: all 0.571 -> 0.565; ForC (first 25 cells) 0.381 -> 0.385; towers ET 0.40 -> 0.34.
+#   - Annual ET of the deciduous towers fixed: Bartlett 1.27 -> 1.07, Hainich 1.15 -> 1.04, Vielsalm 1.24 -> 1.08,
+#     Morgan Monroe 1.15 -> 1.02; but Paracou 0.91 -> 0.76, Hyytiala 0.81 -> 0.75.
+#   - Dry cells gain (less soil evaporation): California GPP 0.18 -> 1.10 of obs, plant C 0.1 -> 2.5; Santa Rita
+#     tower GPP 0.55 -> 2.33.
+# 012_53d6aff-dirty (2026-12-11, rsofun 644c5cd, 0.6 min on 50 cores): kphio of TrE 0.05 -> 0.06, vs. 011
+#   - Scores: all 0.565 -> 0.554; ForC (first 25 cells) 0.385 -> 0.358; ForC GPP 0.31 -> 0.26, AGB 0.65 -> 0.64, Rh
+#     0.72 -> 0.76. Biomes: tropical 0.32 -> 0.22, savanna 0.41 -> 0.48.
+#   - GPP of the wet tropics (sim/obs): Amazon 0.62 -> 0.74, Borneo 0.77 -> 0.93, Paracou 0.71 -> 0.84 (tower 0.75 ->
+#     0.90); plant C +20-70% (Amazon 11.7 -> 19.5 kg C m-2, ForC 23.4). Observed light use (GPP per PPFD) is
+#     0.22-0.26 g C mol-1 there, simulated 0.14-0.18 in all forests (no diffuse light in the P-model).
+#   - Sweeps (scratch, not logged): LAI_light TrE / TrD 4.8 / 4.5 (all 0.569; tropical plant C -10 to -30%) or all trees
+#     at Weng 2022 (0.588); kphio 0.06 for all PFTs (0.591; temperate and boreal GPP 1.1-1.4x); TrE + TrD 0.065
+#     (0.558; savanna 0.51), TrE 0.065 (0.557). kphio_par_a / _b kept: temperate and boreal GPP level and seasonal
+#     cycle good (r_season 0.91-1.00).
+#   - Savannas (TrE 78-100%) more productive: N_Australia GPP 1.13 -> 1.24, Miombo biomass 3.1x ForC: composition (step 5).
+#   - Step 3 (GPP level) done. Left: Canada_boreal ForC GPP 1.42, SE_China 1.26, Puechabon 1.51, Niwot 0.44.
+#   - Runs 011 and 012 used the cached transect drivers (drivers_transect_D1.rds) while step 01 rewrote the bands.
 ####
 
 
@@ -350,12 +370,16 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
   # i.e. at high temperature and VPD or low CO2, which left the hottest cells bare (Amazon, N_Australia). kphio_par_a,
   # kphio_par_b stay those of Paredes et al. (2025): on that transect they gave the lowest GPP in the cold cells.
-  kphio         = 0.05,                # D-BEN                  # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  # kphio of TrE 0.06 since run 012 (tweaking log): the light use (GPP per PPFD) of the wet tropical forests (Amazon,
+  # Borneo, Paracou) is 0.22-0.26 g C mol-1 observed, but 0.16-0.17 simulated as in all other forests, so their GPP was
+  # 0.62-0.77 of ForC; the P-model has no diffuse light, which raises the light use under clouds. Not for TrD (savannas).
+  #                 TmE     TmD     TrE     TrD     C3G     C4G
+  kphio         = c(0.05,   0.05,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
+  kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
   beta          = 146,                 # Stocker et al., 2020   # beta :     ...
   rd_to_vcmax   = 0.014,               # Aitken et al., 2015    # rd_to_vcmax:     ...
   kc_jmax       = 0.41,                # Stocker et al., 2020   # kc_jmax:     ...
-  kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
-  kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
   # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
   # stress function of the P-model (Stocker et al., 2020) of the plant-available water of the root zone (root_zeta)
   # in mm, out of the capacity (FLDCAP - WILTPT) * 2000 mm (per gridcell, see below). As the P-model without BiomeE

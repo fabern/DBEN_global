@@ -206,6 +206,15 @@ boreal 1.32 -> 0.92. Left: the tundra and Yakutia stay bare, a gap of the six D-
 outgrow the seedling in short seasons, TmE is excluded there; no tundra shrub, no larch); the Kazakh steppe is now
 TmE forest. Next: step 3.
 
+Status: step 3 done (runs 011-012). Without `interception_frac` (run 011), the winter ET of the deciduous towers is
+right (Bartlett 1.27 -> 1.07 of observed). GPP is right at the temperate and boreal towers (0.85-1.13 of observed,
+seasonal correlation 0.91-1.00), so `kphio_par_a`, `kphio_par_b` and `LAI_light` are kept. The wet tropical forests
+use light better than simulated: 0.22-0.26 g C per mol PPFD observed, 0.14-0.18 simulated as in all forests (the
+P-model has no diffuse light). `kphio` of TrE is therefore 0.06 instead of 0.05 (run 012). GPP of Amazon, Borneo
+and Paracou is now 0.74-0.93 of observed (before 0.62-0.77). Score 0.565 -> 0.554, tropical 0.32 -> 0.22. Left: the
+savannas (TrE 78-100%) are too productive, which is a composition question (step 5); Canada boreal ForC GPP 1.42x,
+Puechabon 1.51x. Next: step 4.
+
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
