@@ -167,6 +167,23 @@
 #   - Savannas (TrE 78-100%) more productive: N_Australia GPP 1.13 -> 1.24, Miombo biomass 3.1x ForC: composition (step 5).
 #   - Step 3 (GPP level) done. Left: Canada_boreal ForC GPP 1.42, SE_China 1.26, Puechabon 1.51, Niwot 0.44.
 #   - Runs 011 and 012 used the cached transect drivers (drivers_transect_D1.rds) while step 01 rewrote the bands.
+# 013_d8b338a (2026-12-11, rsofun 644c5cd, 0.6 min on 50 cores): no parameter change; transect drivers read again from
+#   the D1 bands of step 01 (rerun with the daytime VPD), vs. 012
+#   - Cache byte-identical to the one of runs 006-012, results identical (all 0.554): baseline of step 4.
+# 014_d8b338a-dirty (2026-12-11, rsofun 644c5cd, 0.6 min on 50 cores): tf_base 1.5 -> 1.75, vs. 013
+#   - Scores: all 0.554 -> 0.556; ForC (first 25 cells) 0.358 -> 0.328; ForC NPP 0.51 -> 0.50 (median sim/obs 1.37 ->
+#     1.24), Rh 0.76 -> 0.66 (1.64 -> 1.49), AGB 0.64 -> 0.58 (1.18 -> 1.00), biomass 0.61 -> 0.66. Biomes: temperate
+#     0.26 -> 0.22, savanna 0.48 -> 0.43, tropical 0.22, boreal 0.93 -> 0.99, desert 0.47 -> 0.62.
+#   - CUE (NPP/GPP; ForC): Hainich, Laegern, Canada_boreal 0.52-0.53 -> 0.48-0.49 (0.35-0.38), Amazon 0.43 -> 0.38
+#     (0.36), N_Australia, SE_China 0.44-0.46 -> 0.40-0.42 (0.53): a single scalar cannot fix this pattern.
+#   - Forest GPP and LAI unchanged, plant C -10 to -25% (Amazon 19.5 -> 15.1, ForC biomass 23.4: step 6). Losses at
+#     the margins: Niwot Ridge ForC GPP 0.44 -> 0.24, tower GPP 0.24 -> 0.15; Santa Rita tower ET 0.97 -> 0.38.
+#   - Respiration is mostly growth (0.5 of growth, times tf_base) and leaf respiration; stem and root respiration are
+#     small (exp(9000 (1/298 - 1/T)) is 0.2-0.3 in temperate climates). Sweeps (scratch, not logged): gamma_SW x2: CUE
+#     -0.01; gamma_FR x2: CUE -0.01 temperate, -0.05 tropics (wrong pattern); phiRL 5: CUE same, plant C -40%.
+#   - tf_base 2.0 / 2.25: all 0.590 / 0.590, ForC (first 25 cells) 0.368 / 0.411 (Amazon plant C 11 / 8, dry cells bare).
+#   - Step 4 done. Left: CUE of temperate forests (needs more maintenance respiration in cool climates: structural),
+#     Rh/NPP 0.85-0.9 against 0.6-0.8 observed (soil, step 7), ForC NPP 2.9x at E_USA and Bern (obs 0.26-0.32).
 ####
 
 
@@ -225,7 +242,7 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   retransN       = c(0),    # NOTE: neglect retranslocated N should not matter since N is assumed abundant. # retransN       - Retranslocation coefficient of nitrogen.
   f_initialBSW   = c(0.2),  # NOTE: rsofun default (data-raw/generate_biomee_drivers.R); must not be NA: NA gives NaN sapwood C for all recruited seedlings (alternatively could be set by get_fSW_canopy_layer() from calibration project) # f_initialBSW   - Coefficient for setting up initial sapwood of saplings.
   f_N_add        = c(0.02), # NOTE: ***unused*** should not matter since N is assumed abundant.             # f_N_add        - Re-fill of N for sapwood.
-  tf_base        = c(1.5),  # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix)) 1.5 since run 002 (tweaking log)
+  tf_base        = c(1.75), # tf_base - Calibratable scalar for respiration, used to increase LUE levels. (Multiplies all respiration rates: leaf, sapwood, roots (base and Nfix), and growth) 1.5 since run 002, 1.75 since run 014 (tweaking log)
   canopy_storage = c(0.15))  # canopy_storage - Interception: the canopy holds up to canopy_storage * LAI mm of the rain of a day, which evaporates (at most at the Priestley-Taylor rate of the radiation absorbed by the canopy). NA: none. (rsofun 0930980) 0.15 since run 007 (CINTRL from Brook90 http://www.ecoshift.net/brook/defin.html#CINTRL).
 
 ## params_species ----

@@ -215,6 +215,16 @@ and Paracou is now 0.74-0.93 of observed (before 0.62-0.77). Score 0.565 -> 0.55
 savannas (TrE 78-100%) are too productive, which is a composition question (step 5); Canada boreal ForC GPP 1.42x,
 Puechabon 1.51x. Next: step 4.
 
+Status: step 4 done (runs 013-014). Run 013 reads the transect drivers from the new D1 bands of step 01 (identical
+to before). Autotrophic respiration in BiomeEP is mostly growth respiration (half of growth) and leaf respiration;
+stem and root maintenance respiration (`gamma_SW`, `gamma_FR`) are small, because their temperature factor is only
+0.2-0.3 in temperate climates. Raising them lowers CUE in the tropics more than in the temperate forests, the
+opposite of what ForC shows, and a higher `phiRL` (more fine roots) leaves CUE unchanged. `tf_base` is therefore 1.75
+instead of 1.5 (run 014): CUE (NPP/GPP) of the temperate forests is now 0.48 (ForC 0.35-0.38) and that of the
+Amazon 0.38 (0.36). ForC score 0.358 -> 0.328, all 0.554 -> 0.556 (losses at Niwot Ridge and the Santa Rita
+tower). Left: temperate CUE needs more maintenance respiration in cool climates, which is structural (temperature
+response of stem and root respiration); Rh is still 1.5x of ForC (soil, step 7). Next: step 5.
+
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
   - result:
