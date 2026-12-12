@@ -741,11 +741,12 @@ biomee_provenance <- function(){
 #     shares shift by up to 27 points (BIA).
 #   - Alternative (scratch): age of grasses reset at regrowth, with kill_old_grass(): all 0.498; N_Australia turns to grass
 #     (C4G 90%) because synchronous regrowth of tall grass keeps the tree saplings out of the canopy; up to 300 cohorts.
-# 028_6f52438-dirty (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): phenology of C3G for cold climates: tk_crit 12 -> 3,
+# 028_a0039e8 (2026-12-12, rsofun 621f5fc, 0.8 min on 50 cores): phenology of C3G for cold climates: tk_crit 12 -> 3,
 #   tk_crit_on 10 -> 3 deg C, gdd_crit 80 -> 20, vs. 027
 #   - Scores: all 0.480 -> 0.437; ForC 0.390; FIA 62 -> 58 points; tundra 2.12 -> 1.03, other biomes +-0.01.
 #   - Why: GDD5 of the tundra cells is 190-460; with 80 GDD and 10 deg C for leaf-on, too little of the season was left.
 #   - C3G now 94-99% of the plant C in Toolik Lake, Imnavait and Taymyr (GPP 0.49-0.53 kg C m-2 yr-1; before almost
-#     bare); Canada_tundra (GDD5 190) stays bare. Imnavait GPP 0.03 -> 3.2x, ET 0.21 -> 0.74x; Toolik Lake NPP 2.2x, AGB 0.15x.
+#     bare); Canada_tundra (GDD5 190) stays bare. Imnavait GPP 0.03 -> 3.2x, ET 0.21 -> 0.74x; Toolik
+#     Lake NPP 2.2x, AGB 0.15x.
 #   - Worse: C3G replaces C4G in Central Australia (77% of the plant C; C4G 95 -> 20%), no observations there.
 ####
