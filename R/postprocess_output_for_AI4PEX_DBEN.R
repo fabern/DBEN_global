@@ -61,7 +61,7 @@
 #
 # [ ] TODO: cturnleaf, cturnfroots, cturnother: needs annual leaf/root turnover per cohort in rsofun output
 #
-# How BiomeEP outputs map onto these variables (rsofun 4500de7, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
+# How BiomeEP outputs map onto these variables (rsofun 9cdd1a1, branch DBEN_global_with_bioclimatic_limits, src/*_biomee.mod.f90):
 #   - output_annual_cohorts: one row per cohort and year. Pools per tree (kg C tree-1), density (tree ha-1),
 #     DBH (cm), height (m), BA, dBA, Acrown, Aleaf (m2 tree-1), GPP, NPP, treeG (kg C tree-1 yr-1), fwood
 #     (fraction of treeG allocated to wood). Written at the end of the year BEFORE mortality and reproduction;

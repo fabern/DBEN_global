@@ -183,7 +183,7 @@ Step-by-step tweaking
 | 5 | Composition (TmE vs TmD, TrE vs TrD) | FIA PFT shares in the transect, deciduous towers (DE-Hai, US-Bar, US-MMS) | `LMA`, leaf life span, mortality, phenology, bioclimatic limits |
 | 6 | Biomass | ForC AGB and biomass | `mortrate_d_c`, `A_mort`, `B_mort`, `mortrate_d_u` |
 | 7 | Soil C | ForC soil C (to different depths, not scored) | `K1`, `K2` |
-| 8 | Additional PFTs (gaps of the six D-BEN PFTs) | towers of grasslands and semi-arid sites (US-KFS, US-Var, US-SRM, US-Wkg, AU-ASM) and of the tundra (US-ICh); ForC and ORNL in the tundra cells and Yakutia; FIA PFT shares (Vermont, Niwot Ridge, San Juan); ForC in SE_China, Puechabon | C4 grass activated: C4 photosynthesis of the P-model for `pt` = 1 (rsofun: `c4 = .false.` hard-coded in BiomeEP), then new PFTs where the six leave gaps (runs 010, 020): tundra shrub, boreal deciduous needleleaf (larch), boreal and temperate conifers (one TmE now), subtropical and Mediterranean evergreen broadleaf; D-BEN outputs need a mapping of the new PFTs |
+| 8 | Additional PFTs (gaps of the six D-BEN PFTs) | towers of grasslands and semi-arid sites (US-KFS, US-Var, US-SRM, US-Wkg, AU-ASM) and of the tundra (US-ICh); ForC and ORNL in the tundra cells and Yakutia; FIA PFT shares (Vermont, Niwot Ridge, San Juan); ForC in SE_China, Puechabon | C4 grass activated: C4 photosynthesis of the P-model for `pt` = 1 (done: rsofun 9cdd1a1, run 025), then new PFTs where the six leave gaps (runs 010, 020): tundra shrub, boreal deciduous needleleaf (larch), boreal and temperate conifers (one TmE now), subtropical and Mediterranean evergreen broadleaf; D-BEN outputs need a mapping of the new PFTs |
 | 9 | Global | random sample of ~1000 cells (NaN, run time, cohorts ≤ 300), then global D1, then D2 with FIA | none |
 
 Baseline (run 005, score over all observations 0.70): GPP of temperate and boreal forest towers is close to the
@@ -263,6 +263,14 @@ with the dead wood and organic layer of ForC added to WISE30sec 1.1x, 1.0x, 0.6x
 small). The vegetation and the score (0.478) do not change. Left: decomposition slows down too much towards cold
 climates for one `K2` (temperature response in rsofun); only dead wood enters the slow pool (`fsc_fine` 1, `fsc_wood`
 0), so grasslands would build up hardly any slow soil C (relevant for step 8). Next: step 8.
+
+Status: step 8 started (runs 023-026, score 0.478 -> 0.472). rsofun 9cdd1a1 corrects the annual fluxes of grasses and
+lets overlapping crowns share the light, and C4 photosynthesis is active (`pt` = 1). Grasses got smaller root costs, and
+C4 grass a limit of 3000 growing degree days instead of a warm winter. C4 grass now covers the Sahel, but trees still win
+in almost all other cells. One reason is in rsofun: `kill_old_grass()` removes all grasses older than 3 years once any
+other plant is in the cell. In a test without it, and with C3 grass that puts out leaves from 3 deg C, grasses hold the
+tundra and Central Australia and the score is 0.440. The grasslands of Kansas, Kazakhstan and California stay forests
+(no fire, grazing or mowing in D1). Next: correct this in rsofun, then tune the phenology and GPP of the grasses.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
@@ -408,7 +416,7 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
    rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
    cells depended on R's memory, e.g. on how the cells were spread over processes.
-   **Interception** (rsofun 0930980, pinned: 4500de7): the canopy holds up to `canopy_storage * LAI` mm of the rain
+   **Interception** (rsofun 0930980, pinned: 9cdd1a1): the canopy holds up to `canopy_storage * LAI` mm of the rain
    of a day (`params_tile$canopy_storage`), which evaporates the same day, at most at the Priestley-Taylor rate of
    the shortwave radiation absorbed by the canopy; it does not reach the soil and is reported in `Evap`.
    **Starvation and dormancy** (run 010; rsofun 644c5cd): a cohort dies at the end of a year only when its NSC

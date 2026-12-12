@@ -102,7 +102,7 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
 #   - mortrate_d_c: D-BEN's value per PFT. D-BEN used it only for grasses; its canopy trees died at
 #     par_mort * DBH^1.5 with one value per site (BCI 0.105, BIA 0.15, FIN 0.11). In rsofun 722d0c5 mortrate_d_c
 #     takes the place of par_mort, so the trees here die more slowly than in D-BEN.
-#   - pt = 1 (C4) has no effect with method_photosynth = "pmodel" (rsofun 722d0c5 runs the P-model with c4 = .false.).
+#   - pt = 1 (C4): with method_photosynth = "pmodel" since rsofun 9cdd1a1 (run 025); before, C4G was C3.
 #   - P-model parameters (D-BEN's rsofun hard-coded its own): kphio, beta, kc_jmax as before Paredes et al. (2025),
 #     kphio_par_a, kphio_par_b, rd_to_vcmax of the previous DBEN_global setup (see below)
 #   - kept from the previous DBEN_global setup: A_mort, B_mort, and parameters that are unused (NA).
@@ -113,7 +113,7 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # Plant type:
   lifeform      = c(1,      1,      1,      1,      0,      0),     # lifeform:  Integer set to 0 for grasses and 1 for trees.
   phenotype     = c(1,      0,      1,      0,      0,      0),     # phenotype: Integer set to 0 for deciduous and 1 for evergreen.
-  pt            = c(0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4 (NOTE: no effect with pmodel)
+  pt            = c(0,      0,      0,      0,      0,      1),     # pt:        Integer indicating the type of plant according to photosynthesis: 0 for C3; 1 for C4
   # Root parameters
   alpha_FR      = 1.2,                 # alpha_FR:  Fine root turnover rate (year\eqn{^{-1}}).
   rho_FR        = 200,                 # rho_FR:    Material density of fine roots (kg C m\eqn{^{-3}}).
@@ -121,8 +121,9 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # about half the C (SRA = 2 / (root_r * rho_FR)). Angiosperms evolved thinner fine roots with more length per C than
   # the older lineages incl. conifers (Comas et al. 2012, Int. J. Plant Sci. 173, 584-595; Ma et al. 2018, Nature 555,
   # 94-97); the factor 2 is tuned (FIA shares of the transect), not measured.
+  # root_r of C3G and C4G 1.5E-4 since run 024, see phiRL.
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  root_r        = c(2.9E-4, 1.5E-4, 2.9E-4, 2.9E-4, 2.9E-4, 2.9E-4), # root_r:    Radius of the fine roots, in m.
+  root_r        = c(2.9E-4, 1.5E-4, 2.9E-4, 2.9E-4, 1.5E-4, 1.5E-4), # root_r:    Radius of the fine roots, in m.
   # root_zeta: used with pmodel only by the water limitation (soilm_thetastar, soilm_betao): root fractions of the
   #   soil layers (0-0.05, 0.05-0.5, 0.5-2 m), which weight their water in the GPP stress and share the water of a
   #   layer among the cohorts. Vertical root distribution of the biome of each PFT, Jackson et al. (1996, Oecologia
@@ -162,7 +163,8 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # and the GDD for it (gdd_crit), only 60 days after leaf-off. With tk_crit 10 deg C and gdd_crit 200 TmD still put
   # out new leaves after leaf-off in warm autumns and kept them through the winter (Morgan Monroe: 2 of the 30
   # winters 1991-2020; emulation on the transect drivers: 0-10% of the years in the temperate cells). 0: no minimum.
-  days_dormant_min = c(NA,  60,     NA,     0,      0,      0),     # days_dormant_min: Minimum dormancy after leaf-off before leaf-on (and the GDD for it), in days.
+  # C3G and C4G 60 since run 024, for the same reason.
+  days_dormant_min = c(NA,  60,     NA,     0,      60,     60),    # days_dormant_min: Minimum dormancy after leaf-off before leaf-on (and the GDD for it), in days.
   betaON        = NA,                  # NOTE: ***unused*** betaON  # betaON:        Critical soil moisture for phenology onset.
   betaOFF       = NA,                  # NOTE: ***unused*** betaOFF # betaOFF:       Critical soil moisture for phenology offset.
   # Allometry parameters (D-BEN: the same for all PFTs)
@@ -201,13 +203,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # four limits.
   #   PFT2_TmE   BoNE + TeNE (the only needleleaf evergreen): Tc -32.5 (BoNE) to 22 (TeNE), GDD5 >= 600 (BoNE)
   #   PFT3_TmD   BoBS + TeBS (the only temperate deciduous):  Tc <= 15.5 (TeBS), GDD5 >= 350 (BoBS)
-  #   PFT5_TrE   TrBE, PFT7_TrD TrBR, PFT9_C4G C4:            Tc >= 15.5
+  #   PFT5_TrE   TrBE, PFT7_TrD TrBR:                         Tc >= 15.5
+  #   PFT9_C4G   not LPJ (Tc >= 15.5) since run 026:          GDD5 >= 3000 (tuned), as C4 grasses also grow where winters
+  #              are cold but summers hot (Great Plains, Central Australia: Tc 11, GDD5 5800)
   #   PFT8_C3G   C3:                                          Tc <= 15.5
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  tkmin_surv    = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
-  tkmin_est     = c(-32.5,  NA,     15.5,   15.5,   NA,     15.5) + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
+  tkmin_surv    = c(-32.5,  NA,     15.5,   15.5,   NA,     NA)   + 273.15, # tkmin_surv:  Minimum Tc for survival, in K.
+  tkmin_est     = c(-32.5,  NA,     15.5,   15.5,   NA,     NA)   + 273.15, # tkmin_est:   Minimum Tc for establishment, in K.
   tkmax_est     = c(22,     15.5,   NA,     NA,     15.5,   NA)   + 273.15, # tkmax_est:   Maximum Tc for establishment, in K.
-  gdd5min_est   = c(600,    350,    NA,     NA,     NA,     NA),            # gdd5min_est: Minimum GDD5 for establishment, in K d.
+  gdd5min_est   = c(600,    350,    NA,     NA,     NA,     3000),           # gdd5min_est: Minimum GDD5 for establishment, in K d.
   # Leaf parameters
   #                 TmE     TmD     TrE     TrD     C3G     C4G
   LMA           = c(0.14,   0.025,  0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
@@ -247,9 +251,10 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # (Finer et al. 2007, Plant Biosystems 141, 394-405). TrE, TrD stay at 3.5:
   # their fine roots are then about 3.6 Mg C ha-1, below the mean of 47 tropical rainforest plots, 5.57 Mg C ha-1 in
   # 0-30 cm (lowland 0.85-24.3; Huaraca Huasco et al. 2021, Global Change Biology 27, 3657-3680); 1.5 would give about
-  # 1.5 Mg C ha-1. Grasses: 3.5.
+  # 1.5 Mg C ha-1. Grasses: 1.5 since run 024, with root_r 1.5E-4: with 3.5, C3G did not live in the grassland cells
+  # even without trees (GPP about 0). Both tuned, not measured.
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  phiRL         = c(1.5,    1.5,    3.5,    3.5,    3.5,    3.5),   # phiRL:     Ratio of fine root to leaf area.
+  phiRL         = c(1.5,    1.5,    3.5,    3.5,    1.5,    1.5),   # phiRL:     Ratio of fine root to leaf area.
   # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
   # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
   # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
@@ -262,11 +267,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # leaf-on and -off within 2 weeks of observed, but a summer GPP peak of 7.9-8.2 g C m-2 d-1 (observed 10.0-12.7), so
   # 66-79% of the annual GPP (with 0.06: 9.5-9.8, 80-95%), and lost against TmE everywhere (TmD GPP per crown area
   # 62-79% of TmE in the same cell, run 019).
+  # C4G since run 025: kphio and beta of C4 plants. The yield is kphio * 8 * (-0.008 + 0.00375 T - 0.000058 T^2), at most
+  # 0.42 kphio (at 32 deg C; kphio_par_a, kphio_par_b not used). 0.125 is the calibrated yield, but gave 2x the observed
+  # GPP where C4G grows (N_Australia 4.2 kg C m-2 yr-1, observed 2.1; score 0.58), so 0.075 (tuned). beta: 1/9 of C3, as
+  # in pyrealm; it gives ci/ca of 0.4-0.6 (Scott & Smith 2022, JAMES 14, e2021MS002470: 0.56 at 25 deg C and 1 kPa).
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  kphio         = c(0.05,   0.06,   0.06,   0.05,   0.05,   0.05),  # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
+  kphio         = c(0.05,   0.06,   0.06,   0.05,   0.05,   0.075), # D-BEN   # kphio:     Quantum yield efficiency \eqn{\varphi_0}, in mol mol\eqn{^{-1}}. (D-BEN: 0.05 without temperature dependence, i.e. kphio_par_a = 0)
   kphio_par_a   = -0.001,              # Paredes et al., 2025   # kphio_par_a:     ...
   kphio_par_b   = 27.5,                # Paredes et al., 2025   # kphio_par_b:     ...
-  beta          = 146,                 # Stocker et al., 2020   # beta :     ...
+  beta          = c(146,    146,    146,    146,    146,    146/9), # Stocker et al., 2020; C4: 1/9 of C3 (see above)   # beta :     ...
   rd_to_vcmax   = 0.014,               # Aitken et al., 2015    # rd_to_vcmax:     ...
   kc_jmax       = 0.41,                # Stocker et al., 2020   # kc_jmax:     ...
   # water limitation of the P-model (rsofun c3525ce; NA = off: no GPP reduction, no transpiration): GPP times the
@@ -696,4 +705,30 @@ biomee_provenance <- function(){
 #     (10% of the fine litter to the slow pool): soil C about +5% in forests.
 #   - Left: one K2 does not fit cold and warm climates (sim/obs falls by 3-4% per deg C of MAT: temperature response of
 #     the decomposition, A_function() in rsofun); grasslands get hardly any slow soil C (only dead wood does).
+# 023_9b2077e-dirty (2026-12-12, rsofun 9cdd1a1, 0.6 min on 50 cores): rsofun re-pinned from 4500de7 (grass fixes, C4
+#   code), pt of C4G 1 -> 0 (stays C3, as before), vs. 022
+#   - Scores: all 0.478 -> 0.477; ForC (first 25 cells) 0.393 -> 0.388; FIA 56 -> 59 points. No observation changes > 10%.
+#   - rsofun fixes: annual fluxes of grasses (were up to 3x the sum of the days), and crowns that overlap share the light
+#     (cells with much plant C: GPP -5 to +4%; TmE / TmD shares shift by up to 31 points, e.g. California TmD 30 -> 61%).
+# 024_9b2077e-dirty (2026-12-12, rsofun 9cdd1a1, 0.5 min on 50 cores): C3G and C4G phiRL 3.5 -> 1.5, root_r 2.9E-4 ->
+#   1.5E-4, days_dormant_min 0 -> 60, vs. 023
+#   - Scores: all 0.477 -> 0.475; ForC 0.388 -> 0.391; FIA 59 -> 63 points; desert 0.544 -> 0.506 (Alice Springs ET 0.60 ->
+#     1.25x, GPP 0.62 -> 2.0x), others +-0.01.
+#   - C3G up to 10% of the plant C in Central Australia, 20% in Imnavait; grasslands stay forests (Kansas 19 kg C m-2).
+# 025_9b2077e-dirty (2026-12-12, rsofun 9cdd1a1, 1.8 min on 50 cores): C4 photosynthesis of C4G: pt 0 -> 1, kphio 0.05 ->
+#   0.075, beta 146 -> 146/9, vs. 024
+#   - Scores: all 0.475, ForC 0.391, FIA 63 points, unchanged. Only the Sahel changes: C4G 0 -> 97% of the plant C
+#     (before: TrE 84%), GPP 0.83 -> 1.39 kg C m-2 yr-1; no observations there.
+# 026_9b2077e-dirty (2026-12-12, rsofun 9cdd1a1, 0.5 min on 50 cores): climate limit of C4G: coldest month >= 15.5 deg C ->
+#   GDD5 >= 3000, vs. 025
+#   - Scores: all 0.475 -> 0.472; ForC 0.391 -> 0.390; FIA 63 points; desert 0.506 -> 0.452, only by Alice Springs (GPP
+#     2.0 -> 1.3x, ET 1.25 -> 0.86x; C4G 10% of the plant C).
+#   - Why grasses lose everywhere (scratch): kill_old_grass() of rsofun removes all grass cohorts older than 3 years as
+#     soon as the cell has any other cohort, e.g. one tree seedling. Toolik Lake (C3G with the phenology below): C3G at
+#     GPP 0.49 for decades, then 0 in the year after the first TmD seedling (1982).
+#   - Scratch, without kill_old_grass(): all 0.480, C4G 93-95% in Alice Springs and Central Australia (GPP 3.0x of the
+#     tower). Also with C3G tk_crit 12 -> 3, tk_crit_on 10 -> 3 deg C, gdd_crit 80 -> 20: all 0.440, tundra 2.12 -> 1.03
+#     (C3G 94-99%; Imnavait GPP 0.05 -> 3.2x, ET 0.21 -> 0.75x; Toolik NPP 2.2x, AGB 0.15x). This phenology with
+#     kill_old_grass(): 0.475. Kansas, Kazakh steppe and Vaira Ranch stay forests in all tests.
+#   - Next: kill_old_grass() in rsofun, then the phenology of C3G, then the GPP of grasses (2-3x too high).
 ####
