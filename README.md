@@ -183,7 +183,7 @@ Step-by-step tweaking
 | 5 | Composition (TmE vs TmD, TrE vs TrD) | FIA PFT shares in the transect, deciduous towers (DE-Hai, US-Bar, US-MMS) | `LMA`, leaf life span, mortality, phenology, bioclimatic limits |
 | 6 | Biomass | ForC AGB and biomass | `mortrate_d_c`, `A_mort`, `B_mort`, `mortrate_d_u` |
 | 7 | Soil C | ForC soil C (to different depths, not scored) | `K1`, `K2` |
-| 8 | Additional PFTs (gaps of the six D-BEN PFTs) | towers of grasslands and semi-arid sites (US-KFS, US-Var, US-SRM, US-Wkg, AU-ASM) and of the tundra (US-ICh); ForC and ORNL in the tundra cells and Yakutia; FIA PFT shares (Vermont, Niwot Ridge, San Juan); ForC in SE_China, Puechabon | C4 grass activated: C4 photosynthesis of the P-model for `pt` = 1 (done: rsofun 9cdd1a1, run 025), then new PFTs where the six leave gaps (runs 010, 020): tundra shrub, boreal deciduous needleleaf (larch), boreal and temperate conifers (one TmE now), subtropical and Mediterranean evergreen broadleaf; D-BEN outputs need a mapping of the new PFTs |
+| 8 | Additional PFTs (gaps of the six D-BEN PFTs) | towers of grasslands and semi-arid sites (US-KFS, US-Var, US-SRM, US-Wkg, AU-ASM) and of the tundra (US-ICh); ForC and ORNL in the tundra cells and Yakutia; FIA PFT shares (Vermont, Niwot Ridge, San Juan); ForC in SE_China, Puechabon | C4 grass activated: C4 photosynthesis of the P-model for `pt` = 1 (done: runs 023-029). Postponed: new PFTs where the six leave gaps (runs 010, 020): tundra shrub, boreal deciduous needleleaf (larch), boreal and temperate conifers (one TmE now), subtropical and Mediterranean evergreen broadleaf; D-BEN outputs need a mapping of the new PFTs |
 | 9 | Global | random sample of ~1000 cells (NaN, run time, cohorts ≤ 300), then global D1, then D2 with FIA | none |
 
 Baseline (run 005, score over all observations 0.70): GPP of temperate and boreal forest towers is close to the
@@ -264,13 +264,14 @@ small). The vegetation and the score (0.478) do not change. Left: decomposition 
 climates for one `K2` (temperature response in rsofun); only dead wood enters the slow pool (`fsc_fine` 1, `fsc_wood`
 0), so grasslands would build up hardly any slow soil C (relevant for step 8). Next: step 8.
 
-Status: step 8 started (runs 023-029, score 0.478 -> 0.435). rsofun 621f5fc corrects the annual fluxes of grasses, lets
-overlapping crowns share the light, has C4 photosynthesis (`pt` = 1), and no longer removes all grasses older than 3
-years once any other plant is in the cell. Grasses got smaller root costs, C4 grass a limit of 3000 growing degree days
-instead of a warm winter, and C3 grass leaves from 3 deg C and a maximum LAI of 1. C3 grass now holds the tundra (GPP
-2.1x, ET 0.55x at Imnavait), C4 grass the Sahel and Alice Springs (GPP 3.0x). Left: Central Australia flips between C3
-and C4 grass with tiny parameter changes; the grasslands of Kansas, Kazakhstan and California stay forests (no fire,
-grazing or mowing in D1), and would need a C3 grass with a higher LAI. Next: the water limitation of the grasses.
+Status: step 8 partly done: grasses (runs 023-029, score 0.478 -> 0.435); the additional PFTs are postponed. rsofun
+621f5fc corrects the annual fluxes of grasses, lets overlapping crowns share the light, has C4 photosynthesis (`pt` =
+1), and no longer removes all grasses older than 3 years once any other plant is in the cell. Grasses got smaller root
+costs, C4 grass a limit of 3000 growing degree days instead of a warm winter, and C3 grass leaves from 3 deg C and a
+maximum LAI of 1. C3 grass now holds the tundra (GPP 2.1x, ET 0.55x at Imnavait), C4 grass the Sahel and Alice Springs
+(GPP 3.0x). Left: Central Australia flips between C3 and C4 grass with tiny parameter changes; the grasslands of Kansas,
+Kazakhstan and California stay forests (no fire, grazing or mowing in D1), and would need a C3 grass with a higher LAI;
+the GPP of C4 grass in Alice Springs (water limitation?). Next: step 9.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP

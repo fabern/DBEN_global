@@ -751,7 +751,7 @@ biomee_provenance <- function(){
 #     bare); Canada_tundra (GDD5 190) stays bare. Imnavait GPP 0.03 -> 3.2x, ET 0.21 -> 0.74x; Toolik
 #     Lake NPP 2.2x, AGB 0.15x.
 #   - Worse: C3G replaces C4G in Central Australia (77% of the plant C; C4G 95 -> 20%), no observations there.
-# 029_ec190df-dirty (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): C3G LAI_light 2.0 -> 1.0 and phiRL 1.5 -> 0.75, vs.
+# 029_840c89d (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): C3G LAI_light 2.0 -> 1.0 and phiRL 1.5 -> 0.75, vs.
 #   028
 #   - Scores: all 0.437 -> 0.435; ForC 0.390 -> 0.392; FIA 58 -> 61 points; tundra 1.03 -> 1.00, other biomes +-0.01.
 #   - Better: Imnavait GPP 3.2 -> 2.1x, Toolik Lake NPP 2.2 -> 1.4x. Worse: Imnavait ET 0.74 -> 0.55x, Toolik Lake AGB
@@ -762,5 +762,6 @@ biomee_provenance <- function(){
 #     0.03: C3G dies in Toolik Lake and Imnavait, all 0.48, also with LMA 0.015 and phiRL 0.4. With LAI_light 1.0: phiRL
 #     0.4: 0.435; seedlingsize 0.003: 0.436. C4G: LAI_light 1.5 / 1.0: all 0.439, Alice Springs GPP 2.7x; LAI_light
 #     0.5 or kphio 0.04: all 0.435, but C3G replaces C4G there (GPP 2.0x).
-#   - Next: water limitation of the grasses in Alice Springs (C4G GPP 3.0x, ET 1.25x).
+#   - Left: C4G in Alice Springs (GPP 3.0x, ET 1.25x: water limitation?). Step 8 partly closed: grasses done, additional
+#     PFTs postponed. Next: step 9 (global).
 ####
