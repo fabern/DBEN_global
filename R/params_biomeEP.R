@@ -152,13 +152,15 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # next warm spell (120 GDD since leaf-off, tk_pheno > 12 deg C), also in autumn; such leaves stay until the next
   # leaf-off (gdd > gdd_crit + 600 since the last one): TmD kept its leaves in 60-87% of the winters (emulation on the
   # transect drivers). With 10 deg C: summer leaf-off only in the boreal cells, Bern and Niwot Ridge (3-33%).
-  tk_crit       = c(NA,     10,     NA,     15,     12,     12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
-  tk_crit_on    = c(NA,     12,     NA,     12,     10,     10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
+  # tk_crit and tk_crit_on of C3G 3 deg C and gdd_crit 20 since run 028 (before 12, 10 and 80): GDD5 of the tundra cells is
+  # only 190-460, the old values left too little of the season for C3G to grow.
+  tk_crit       = c(NA,     10,     NA,     15,     3,      12) + 273.15, # NOTE ***unused*** if evergreen tc_crit:       Critical temperature triggerng offset of phenology, in Kelvin.
+  tk_crit_on    = c(NA,     12,     NA,     12,     3,      10) + 273.15, # NOTE ***unused*** if evergreen tc_crit_on:    Critical temperature triggerng onset of phenology, in Kelvin.
   # gdd_crit of TmD 200 since run 018 (tweaking log): GDD count from leaf-off, so with 120 two warm weeks after leaf-off
   # in autumn sufficed for new leaves (with tk_crit 10 deg C still in 0-37% of the years, most in the warmest cells:
   # Walker Branch, Morgan Monroe, E_USA), which stay until the next leaf-off; with 200 in 0-10% (except Niwot Ridge).
   # Spring leaf-on 0-6 days later (Morgan Monroe day 95, Hainich 122, Bartlett 143; emulation on the transect drivers).
-  gdd_crit      = c(NA,     200,    NA,     120,    80,     80),    # gdd_crit:      Critical value of GDD5 for turning ON growth season.
+  gdd_crit      = c(NA,     200,    NA,     120,    20,     80),    # gdd_crit:      Critical value of GDD5 for turning ON growth season.
   # days_dormant_min of TmD 60 since run 019 (tweaking log; rsofun 4500de7), as Days_thld of BiomeESS (Weng): leaf-on,
   # and the GDD for it (gdd_crit), only 60 days after leaf-off. With tk_crit 10 deg C and gdd_crit 200 TmD still put
   # out new leaves after leaf-off in warm autumns and kept them through the winter (Morgan Monroe: 2 of the 30
@@ -731,4 +733,19 @@ biomee_provenance <- function(){
 #     (C3G 94-99%; Imnavait GPP 0.05 -> 3.2x, ET 0.21 -> 0.75x; Toolik NPP 2.2x, AGB 0.15x). This phenology with
 #     kill_old_grass(): 0.475. Kansas, Kazakh steppe and Vaira Ranch stay forests in all tests.
 #   - Next: kill_old_grass() in rsofun, then the phenology of C3G, then the GPP of grasses (2-3x too high).
+# 027_6f52438-dirty (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): rsofun re-pinned from 9cdd1a1 (kill_old_grass()
+#   removed, grass cohorts of similar size merged), vs. 026
+#   - Scores: all 0.472 -> 0.480; ForC 0.390; FIA 63 -> 62 points; desert 0.45 -> 0.60, only by Alice Springs (C4G 10 -> 93%
+#     of the plant C: GPP 1.3 -> 3.0x, ET 0.86 -> 1.25x).
+#   - C4G also 10 -> 95% in Central Australia; the Sahel stays C4G (99%, GPP 1.39 -> 1.66). Forests: GPP +-4%, TmE / TmD
+#     shares shift by up to 27 points (BIA).
+#   - Alternative (scratch): age of grasses reset at regrowth, with kill_old_grass(): all 0.498; N_Australia turns to grass
+#     (C4G 90%) because synchronous regrowth of tall grass keeps the tree saplings out of the canopy; up to 300 cohorts.
+# 028_6f52438-dirty (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): phenology of C3G for cold climates: tk_crit 12 -> 3,
+#   tk_crit_on 10 -> 3 deg C, gdd_crit 80 -> 20, vs. 027
+#   - Scores: all 0.480 -> 0.437; ForC 0.390; FIA 62 -> 58 points; tundra 2.12 -> 1.03, other biomes +-0.01.
+#   - Why: GDD5 of the tundra cells is 190-460; with 80 GDD and 10 deg C for leaf-on, too little of the season was left.
+#   - C3G now 94-99% of the plant C in Toolik Lake, Imnavait and Taymyr (GPP 0.49-0.53 kg C m-2 yr-1; before almost
+#     bare); Canada_tundra (GDD5 190) stays bare. Imnavait GPP 0.03 -> 3.2x, ET 0.21 -> 0.74x; Toolik Lake NPP 2.2x, AGB 0.15x.
+#   - Worse: C3G replaces C4G in Central Australia (77% of the plant C; C4G 95 -> 20%), no observations there.
 ####

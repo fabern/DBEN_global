@@ -416,7 +416,7 @@ longitude band (720 bands of 0.5°, file suffix `_LON_+007.250`). Functions are 
    slow soil pool (as `do_RecoverSP` of BiomeESS); before, a PFT that died out (e.g. in a drought) never came back.
    rsofun before 231496f read past the end of `init_soil` (initial phenology temperature), so results of some
    cells depended on R's memory, e.g. on how the cells were spread over processes.
-   **Interception** (rsofun 0930980, pinned: 9cdd1a1): the canopy holds up to `canopy_storage * LAI` mm of the rain
+   **Interception** (rsofun 0930980, pinned: 621f5fc): the canopy holds up to `canopy_storage * LAI` mm of the rain
    of a day (`params_tile$canopy_storage`), which evaporates the same day, at most at the Priestley-Taylor rate of
    the shortwave radiation absorbed by the canopy; it does not reach the soil and is reported in `Evap`.
    **Starvation and dormancy** (run 010; rsofun 644c5cd): a cohort dies at the end of a year only when its NSC
