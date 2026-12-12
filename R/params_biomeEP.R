@@ -217,7 +217,8 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # Leaf parameters
   #                 TmE     TmD     TrE     TrD     C3G     C4G
   LMA           = c(0.14,   0.025,  0.07,   0.03,   0.025,  0.025), # Leaf mass per unit area (kg C m\eqn{^{-2}}).
-  LAI_light     = c(3.5,    3.2,    3.8,    3.5,    2.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
+  # LAI_light of C3G 1.0 (before 2.0) since run 029 (tweaking log), for the tundra: too low for temperate grasslands.
+  LAI_light     = c(3.5,    3.2,    3.8,    3.5,    1.0,    2.5),   # LAI_light: Maximum LAI limited by light. (D-BEN's lAImax, see NOTE above)
   rho_wood      = c(300,    350,    300,    350,    120,    120),   # rho_wood: Wood density, in kg C m\eqn{^{-3}}.
       # NOTE: improvement could use PFT specificatioin: tribble(# Table 1: 10.5194/gmd-15-8153-2022)
       # NOTE: improvement could use PFT specificatioin:   ~species,                                 ~lifeform, ~phenotype, ~pt, ~LMA,   ~Lmax0(LAI_light), rho_wood, alpha_HT, T0c,       beta0D,
@@ -254,9 +255,10 @@ params_biomee$params_species <- tibble::tibble( # From documentation: ?rsofun::b
   # their fine roots are then about 3.6 Mg C ha-1, below the mean of 47 tropical rainforest plots, 5.57 Mg C ha-1 in
   # 0-30 cm (lowland 0.85-24.3; Huaraca Huasco et al. 2021, Global Change Biology 27, 3657-3680); 1.5 would give about
   # 1.5 Mg C ha-1. Grasses: 1.5 since run 024, with root_r 1.5E-4: with 3.5, C3G did not live in the grassland cells
-  # even without trees (GPP about 0). Both tuned, not measured.
+  # even without trees (GPP about 0). C3G 0.75 since run 029: with LAI_light 1.0 and phiRL 1.5 it died in the tundra.
+  # All tuned, not measured (tundra plants have many roots: a low phiRL stands for other costs that are too high).
   #                 TmE     TmD     TrE     TrD     C3G     C4G
-  phiRL         = c(1.5,    1.5,    3.5,    3.5,    1.5,    1.5),   # phiRL:     Ratio of fine root to leaf area.
+  phiRL         = c(1.5,    1.5,    3.5,    3.5,    0.75,   1.5),   # phiRL:     Ratio of fine root to leaf area.
   # kphio, beta, kc_jmax ("hybrid" set of the transect test of the rsofun branch DBEN_global_biogeography): the values
   # before Paredes et al. (2025; 0.08, 187.5, 0.58): kphio of D-BEN, beta and kc_jmax the P-model defaults of the
   # Stocker et al. (2020) setup. With kc_jmax = 0.58 the light use efficiency is 0 where the P-model's m <= kc_jmax,
@@ -749,4 +751,16 @@ biomee_provenance <- function(){
 #     bare); Canada_tundra (GDD5 190) stays bare. Imnavait GPP 0.03 -> 3.2x, ET 0.21 -> 0.74x; Toolik
 #     Lake NPP 2.2x, AGB 0.15x.
 #   - Worse: C3G replaces C4G in Central Australia (77% of the plant C; C4G 95 -> 20%), no observations there.
+# 029_ec190df-dirty (2026-12-12, rsofun 621f5fc, 0.6 min on 50 cores): C3G LAI_light 2.0 -> 1.0 and phiRL 1.5 -> 0.75, vs.
+#   028
+#   - Scores: all 0.437 -> 0.435; ForC 0.390 -> 0.392; FIA 58 -> 61 points; tundra 1.03 -> 1.00, other biomes +-0.01.
+#   - Better: Imnavait GPP 3.2 -> 2.1x, Toolik Lake NPP 2.2 -> 1.4x. Worse: Imnavait ET 0.74 -> 0.55x, Toolik Lake AGB
+#     0.15 -> 0.08x (no shrubs among the six PFTs). Alice Springs unchanged (C4G, GPP 3.0x).
+#   - Central Australia is at a tipping point: C4G 3% of the plant C here, 51% in a sweep with values that differed only
+#     in the 5th digit (phiRL 0.75, LMA 0.02501, kphio 0.050001).
+#   - Sweeps (scratch, not logged): LAI_light of C3G 1.5: all 0.437, Imnavait GPP 2.7x; 1.0 / 0.7 / 0.5 alone or kphio
+#     0.03: C3G dies in Toolik Lake and Imnavait, all 0.48, also with LMA 0.015 and phiRL 0.4. With LAI_light 1.0: phiRL
+#     0.4: 0.435; seedlingsize 0.003: 0.436. C4G: LAI_light 1.5 / 1.0: all 0.439, Alice Springs GPP 2.7x; LAI_light
+#     0.5 or kphio 0.04: all 0.435, but C3G replaces C4G there (GPP 2.0x).
+#   - Next: water limitation of the grasses in Alice Springs (C4G GPP 3.0x, ET 1.25x).
 ####

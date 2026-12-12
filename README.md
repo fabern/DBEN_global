@@ -264,13 +264,13 @@ small). The vegetation and the score (0.478) do not change. Left: decomposition 
 climates for one `K2` (temperature response in rsofun); only dead wood enters the slow pool (`fsc_fine` 1, `fsc_wood`
 0), so grasslands would build up hardly any slow soil C (relevant for step 8). Next: step 8.
 
-Status: step 8 started (runs 023-026, score 0.478 -> 0.472). rsofun 9cdd1a1 corrects the annual fluxes of grasses and
-lets overlapping crowns share the light, and C4 photosynthesis is active (`pt` = 1). Grasses got smaller root costs, and
-C4 grass a limit of 3000 growing degree days instead of a warm winter. C4 grass now covers the Sahel, but trees still win
-in almost all other cells. One reason is in rsofun: `kill_old_grass()` removes all grasses older than 3 years once any
-other plant is in the cell. In a test without it, and with C3 grass that puts out leaves from 3 deg C, grasses hold the
-tundra and Central Australia and the score is 0.440. The grasslands of Kansas, Kazakhstan and California stay forests
-(no fire, grazing or mowing in D1). Next: correct this in rsofun, then tune the phenology and GPP of the grasses.
+Status: step 8 started (runs 023-029, score 0.478 -> 0.435). rsofun 621f5fc corrects the annual fluxes of grasses, lets
+overlapping crowns share the light, has C4 photosynthesis (`pt` = 1), and no longer removes all grasses older than 3
+years once any other plant is in the cell. Grasses got smaller root costs, C4 grass a limit of 3000 growing degree days
+instead of a warm winter, and C3 grass leaves from 3 deg C and a maximum LAI of 1. C3 grass now holds the tundra (GPP
+2.1x, ET 0.55x at Imnavait), C4 grass the Sahel and Alice Springs (GPP 3.0x). Left: Central Australia flips between C3
+and C4 grass with tiny parameter changes; the grasslands of Kansas, Kazakhstan and California stay forests (no fire,
+grazing or mowing in D1), and would need a C3 grass with a higher LAI. Next: the water limitation of the grasses.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP
