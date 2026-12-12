@@ -249,11 +249,20 @@ is 0.05 instead of 0.01 and 0.02 (run 021); now 30-55 years. Score 0.522 -> 0.47
 0.392, ForC biomass 0.66 -> 0.47, AGB 0.64 -> 0.48, FIA 59 -> 56 points. Understory mortality (`mortrate_d_u`,
 `A_mort`, `B_mort`) keeps the BiomeE defaults: lower values of the first two made the scores slightly and the FIA
 shares clearly worse. Left: the boreal biomass is still too high (Canada boreal 2.2x of ForC) because of its NPP
-(1.8-2.2x). Known limitation: trees of 2.5-12.7 cm DBH are too few, 30-294 per ha in Vermont, West Virginia and San
+(1.9x). Known limitation: trees of 2.5-12.7 cm DBH are too few, 30-294 per ha in Vermont, West Virginia and San
 Juan, where FIA has 658-1158 in stands of at least 80 years; basal area (28-31 against 30-37 m2 per ha) and the
 classes above 20 cm are close. The canopy is always closed, and seedlings below it have an NPP of about 0, so they
 die or wait at 0.6 cm DBH until a gap opens. This will show in the stem numbers per size class of the D-BEN outputs.
 Next: step 7.
+
+Status: step 7 done (run 022). ForC soil C covers 8 cells at different depths, so the soil organic C to 1 m depth of
+WISE30sec (Batjes 2016, not part of this project) was used as reference: with `K2` 0.05, soil C was about right in the
+tropics, but 3.1x in the temperate and 2.2x in the boreal cells. Part of it is dead wood and litter, which WISE30sec
+does not include, and part comes from the NPP (step 4). `K2` is now 0.08 (temperate 1.9x, boreal 1.4x, tropics 0.7x;
+with the dead wood and organic layer of ForC added to WISE30sec 1.1x, 1.0x, 0.6x). `K1` is kept (the fast pool is
+small). The vegetation and the score (0.478) do not change. Left: decomposition slows down too much towards cold
+climates for one `K2` (temperature response in rsofun); only dead wood enters the slow pool (`fsc_fine` 1, `fsc_wood`
+0), so grasslands would build up hardly any slow soil C (relevant for step 8). Next: step 8.
 
 ## Next steps:
 - [x] identify minimum input forcing for simplfied BiomeEP

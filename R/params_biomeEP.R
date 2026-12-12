@@ -54,7 +54,10 @@ params_biomee$params_tile <- tibble::tibble( # From documentation: ?rsofun::biom
   # soil decomposition (soil C and N pools, Rh, hence NBP; NA gives NaN): the values of the rsofun example drivers
   # (data-raw/generate_biomee_drivers.R, rsofun::biomee_p_model_drivers)
   K1             = c(2.0),  # K1             - Fast soil C decomposition rate (year\eqn{^{-1}}).
-  K2             = c(0.05), # K2             - Slow soil C decomposition rate (year\eqn{^{-1}}).
+  # K2 0.08 since run 022 (tweaking log; before 0.05): soil C was 2-3x the soil organic C to 1 m depth of WISE30sec
+  # (Batjes 2016) in the temperate, boreal and mediterranean cells, and about right in the tropics. The slow pool gets
+  # only dead wood (fsc_fine 1, fsc_wood 0) and scales with 1/K2; K2 has no effect on the vegetation.
+  K2             = c(0.08), # K2             - Slow soil C decomposition rate (year\eqn{^{-1}}).
   K_nitrogen     = c(8.0),  # K_nitrogen     - Mineral Nitrogen turnover rate (year\eqn{^{-1}}).
   MLmixRatio     = c(0.8),  # MLmixRatio     - Ratio of C and N returned to litters from microbes.
   etaN           = c(0.025),# etaN           - N loss rate through runoff (organic and mineral) (year\eqn{^{-1}}).
@@ -680,4 +683,17 @@ biomee_provenance <- function(){
 #     0.495, 58 (Vermont 21%).
 #   - Next: the remaining biomass excess is mostly NPP (boreal, step 4); understory mortality (mortrate_d_u, A_mort,
 #     B_mort) and the size structure (stems by DBH class) not yet checked.
+# 022_76c65ed-dirty (2026-12-12, rsofun 4500de7, 0.5 min on 50 cores): K2 0.05 -> 0.08 (slow soil C), vs. 021
+#   - Vegetation identical (GPP, NPP, plant C, shares); scores: all 0.478, ForC (first 25 cells) 0.392 -> 0.393 (Rh 0.703
+#     -> 0.706), FIA 56 points. Soil C is not scored.
+#   - Why: soil C against the soil organic C to 1 m of WISE30sec (Batjes 2016; without Histosols; read in scratch, not
+#     part of this project), median of the cells: temperate 3.1 -> 1.9x, mediterranean 3.1 -> 1.9, boreal 2.2 -> 1.4,
+#     tropics 1.1 -> 0.7, dry cells 1.0 -> 0.7. With the organic layer and dead wood of ForC added (both are part of the
+#     simulated soil C): 1.7 -> 1.1, 2.6 -> 1.6, 1.6 -> 1.0, 0.95 -> 0.57, 1.0 -> 0.7 (none added in dry cells).
+#   - Corrected for the NPP error (13 cells with ForC NPP), the best K2 is 0.065 (with organic layer and dead wood) to
+#     0.10 (without). ForC soil C is a weak reference (8 cells, different depths): E_USA 2.04 -> 1.29, Yakutia 2.69 -> 1.69.
+#   - Sweeps (scratch, not logged): K2 0.10: tropics 0.51, temperate 1.5; 0.15: 0.31, 0.98 (SOC to 1 m); fsc_fine 0.9
+#     (10% of the fine litter to the slow pool): soil C about +5% in forests.
+#   - Left: one K2 does not fit cold and warm climates (sim/obs falls by 3-4% per deg C of MAT: temperature response of
+#     the decomposition, A_function() in rsofun); grasslands get hardly any slow soil C (only dead wood does).
 ####
